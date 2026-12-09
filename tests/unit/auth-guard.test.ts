@@ -30,7 +30,12 @@ vi.mock("next/navigation", () => ({
   redirect: (url: string) => redirectMock(url),
 }));
 vi.mock("@/lib/auth", () => ({
-  auth: { api: { getSession: (...args: unknown[]) => getSessionMock(...args) } },
+  auth: {
+    api: { getSession: (...args: unknown[]) => getSessionMock(...args) },
+    $context: Promise.resolve({
+      authCookies: { sessionToken: { name: "__Secure-ba.session_token" } },
+    }),
+  },
 }));
 vi.mock("@/lib/auth-status", async () => {
   const actual = await vi.importActual<typeof AuthStatusModule>("@/lib/auth-status");
@@ -189,6 +194,56 @@ describe("getCurrentSession - per-request memoization (review #75)", () => {
  * it. Pin the real function against the session shape `getCurrentSession`
  * returns.
  */
+/**
+ * The Voice session grant (ADR-0003, token spec rule 8) hands the token
+ * endpoint a session cookie's VALUE; it is looked up as the one cookie of a
+ * fresh header set, without refreshing the session.
+ */
+describe("getSessionByCookieValue", () => {
+  it("looks the value up as this deployment's session cookie, replacing any ambient Cookie, without refresh", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "ba-1" }, session: { id: "s-1" } });
+    const request = new Headers({
+      cookie: "other=1; ba.session=ambient",
+      "x-forwarded-for": "203.0.113.9",
+    });
+    const result = await mod.getSessionByCookieValue("token.signature", request);
+    expect(result).toEqual({ user: { id: "ba-1" }, session: { id: "s-1" } });
+    const arg = getSessionMock.mock.calls[0]![0] as { headers: Headers; query?: unknown };
+    expect(arg.headers.get("cookie")).toBe("__Secure-ba.session_token=token.signature");
+    expect(arg.headers.get(CLIENT_IP_HEADER)).toBe("203.0.113.9");
+    expect(arg.query).toEqual({ disableRefresh: true });
+    // The caller's headers are not mutated.
+    expect(request.get("cookie")).toBe("other=1; ba.session=ambient");
+  });
+
+  it.each([
+    ["empty", ""],
+    ["a second cookie", "a; other=1"],
+    ["a comma", "a,b"],
+    ["a space", "a b"],
+    ["a quote", 'a"b'],
+    ["a backslash", "a\\b"],
+    ["non-ASCII", "caf\u00e9"],
+    ["over 4096 characters", "a".repeat(4097)],
+  ])("names no session for a value with %s, without asking Better Auth", async (_label, value) => {
+    expect(await mod.getSessionByCookieValue(value, new Headers())).toBeNull();
+    expect(getSessionMock).not.toHaveBeenCalled();
+  });
+
+  it("is null when Better Auth knows no such session", async () => {
+    getSessionMock.mockResolvedValue(null);
+    expect(await mod.getSessionByCookieValue("unknown", new Headers())).toBeNull();
+  });
+
+  it("is not memoized: each grant reads its own session", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "ba-1" }, session: { id: "s-1" } });
+    const request = new Headers();
+    await mod.getSessionByCookieValue("one", request);
+    await mod.getSessionByCookieValue("one", request);
+    expect(getSessionMock).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("getImpersonatorId", () => {
   type Session = Awaited<ReturnType<typeof mod.getCurrentSession>>;
   const asSession = (v: unknown) => v as Session;

@@ -28,6 +28,9 @@ names W1-KIT. Take it in its own kit pull request:
 | Rule | Where |
 | --- | --- |
 | Permissions and operator keys (6) | `src/lib/voice/permissions.ts`, `src/lib/voice/operator-keys.server.ts`, migration `0003-voice-permissions.sql` |
+| Active member, audience, lifetime, scope, operator keys in tokens, `cid`, `sub` (1 to 7, 13) | `src/lib/voice/token.ts`, `mintVoiceToken` in `src/app/api/v1/auth/token/route.ts`, `mintVoiceAccessToken` in `src/lib/api-auth/jwt.server.ts` |
+| Session grant (8) | the `session` branch of the token route; `getSessionByCookieValue` in `src/lib/auth-guard.ts` |
+| Resource (9) | `src/lib/api-auth/resources.ts`, `VOICE_PUBLIC_ORIGIN` |
 
 ADR-0003 in [docs/architecture.md](../../architecture.md#adr-0003--devresponse-voice-permissions-and-tokens)
 records the decisions taken where the spec leaves a choice.

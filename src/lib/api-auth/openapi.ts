@@ -213,16 +213,27 @@ export function buildOpenApiDocument(baseUrl: string): Record<string, unknown> {
         TokenRequest: {
           type: "object",
           properties: {
-            grant_type: { type: "string", enum: ["client_credentials", "api_key"] },
+            grant_type: { type: "string", enum: ["client_credentials", "api_key", "session"] },
             client_id: { type: "string" },
             client_secret: { type: "string" },
             api_key: { type: "string" },
+            session_token: {
+              type: "string",
+              description:
+                "`session` grant only: the value of the signed-in person's session cookie. Impersonated sessions are refused with `invalid_grant`. The grant mints DevResponse Voice tokens only, so `resource` must be the Voice resource.",
+            },
+            organization_id: {
+              type: "string",
+              format: "uuid",
+              description:
+                "The organization the token is bound to. Required for a DevResponse Voice token; the person or credential must be an active member.",
+            },
             scope: { type: "string", description: "Optional space-delimited down-scoping." },
             resource: {
               type: "string",
               format: "uri",
               description:
-                "Optional RFC 8707 resource indicator selecting the token's audience: `<origin>/api/v1` (the default when omitted) or `<origin>/api/mcp` (required for the MCP gateway). Any other value is rejected with `invalid_target`. The accepted values are advertised as `resources_supported` in the authorization-server metadata.",
+                "Optional RFC 8707 resource indicator selecting the token's audience: `<origin>/api/v1` (the default when omitted) or `<origin>/api/mcp` (required for the MCP gateway), or `<VOICE_PUBLIC_ORIGIN>/v1` for a DevResponse Voice token (audience `devresponse-voice`, at most 900 seconds, scope worked out from the caller's current voice.* permissions). Any other value is rejected with `invalid_target`. The accepted values are advertised as `resources_supported` in the authorization-server metadata.",
             },
           },
           required: ["grant_type"],

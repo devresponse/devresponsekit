@@ -92,7 +92,11 @@ describe("drk-deploy's auth migration step satisfies the kit (F-141)", () => {
       path.join(process.cwd(), "src/db/migrations/run-better-auth-migrate.ts"),
       "utf8",
     );
-    expect(runner.startsWith('import "dotenv/config";\n')).toBe(true);
+    // The first statement, past any leading line comments: Stryker's sandbox
+    // prepends `// @ts-nocheck` to every source file it copies, and this suite
+    // runs there once it is related to a mutated file.
+    const firstStatement = runner.replace(/^(?:\/\/[^\n]*\n)*/, "");
+    expect(firstStatement.startsWith('import "dotenv/config";\n')).toBe(true);
 
     const checkout = mkdtempSync(path.join(tmpdir(), "drk-auth-migration-env-"));
     try {

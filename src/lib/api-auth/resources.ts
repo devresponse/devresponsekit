@@ -14,11 +14,18 @@
  *     audience IS the resource identifier, so `/api/mcp` can require an
  *     audience a plain v1 token never carries.
  *
+ *   - `<VOICE_PUBLIC_ORIGIN>/v1` — DevResponse Voice's API (ADR-0003), only
+ *     when that origin is configured. Its audience is `devresponse-voice`, so
+ *     a Voice token is refused by the kit's own API and a kit token by Voice.
+ *     It is never the default and never advertised in the kit's discovery
+ *     metadata: Voice is another resource server, not part of this one.
+ *
  * Pure (no `server-only`, no env access) so the token route, the caller
  * resolver, the discovery metadata and the tests share one definition.
  */
+import { VOICE_AUDIENCE, voiceResourceIdentifier } from "@/lib/voice/token";
 
-export type TokenResourceKind = "v1" | "mcp";
+export type TokenResourceKind = "v1" | "mcp" | "voice";
 
 function trimTrailingSlash(url: string): string {
   return url.replace(/\/+$/, "");
@@ -48,6 +55,7 @@ export function audienceForResource(
   kind: TokenResourceKind,
   env: { BETTER_AUTH_URL: string; API_JWT_AUDIENCE: string },
 ): string {
+  if (kind === "voice") return VOICE_AUDIENCE;
   return kind === "mcp" ? mcpResourceIdentifier(env.BETTER_AUTH_URL) : env.API_JWT_AUDIENCE;
 }
 
@@ -87,6 +95,8 @@ export type ResolvedResource = { kind: TokenResourceKind; resource: string };
 export function resolveRequestedResource(
   raw: string | undefined,
   baseUrl: string,
+  /** `VOICE_PUBLIC_ORIGIN`; unset means the kit issues no Voice tokens. */
+  voiceOrigin?: string,
 ): ResolvedResource | null {
   if (raw === undefined || raw.trim() === "") {
     return { kind: "v1", resource: v1ResourceIdentifier(baseUrl) };
@@ -101,6 +111,10 @@ export function resolveRequestedResource(
   if (candidate === normalizeIdentifier(v1)) return { kind: "v1", resource: v1 };
   const mcp = mcpResourceIdentifier(baseUrl);
   if (candidate === normalizeIdentifier(mcp)) return { kind: "mcp", resource: mcp };
+  if (voiceOrigin) {
+    const voice = voiceResourceIdentifier(voiceOrigin);
+    if (candidate === normalizeIdentifier(voice)) return { kind: "voice", resource: voice };
+  }
   return null;
 }
 

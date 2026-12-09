@@ -94,8 +94,17 @@ WORKDIR /app
 # package directly rather than muting the finding: this project's stance is that
 # a mute outlives the problem it describes (see the CLI-stripping note below and
 # the header of `.trivyignore`). Remove this step once the base image catches up.
+#
+# The same holds for the Debian security fixes trivy found on 2026-12-09 in
+# packages the slim image already ships: apt 2.6.2 (CVE-2026-109518, code
+# execution via hard link reuse), libpam-modules 1.5.2-6+deb12u3
+# (CVE-2025-6020), libzstd1 1.5.4+dfsg2-5+deb12u1 (CVE-2026-124851),
+# perl-base 5.36.0-7+deb12u4 (CVE-2026-13221, critical, and six more) and
+# zlib1g 1:1.2.13.dfsg-1+deb12u1 (CVE-2026-85091). `install` of a package
+# that is present upgrades it to the patched bookworm-security version.
 RUN apt-get update \
- && apt-get install --no-install-recommends -y libpcre2-8-0 \
+ && apt-get install --no-install-recommends -y \
+      libpcre2-8-0 apt libpam-modules libzstd1 perl-base zlib1g \
  && rm -rf /var/lib/apt/lists/*
 
 # Non-root runtime user.

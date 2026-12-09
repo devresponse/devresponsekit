@@ -14,7 +14,14 @@ import { clientIpKey } from "@/lib/client-ip";
 import { verifyClientCredentials } from "@/lib/api-auth/oauth-clients.server";
 import { verifyApiKey } from "@/lib/api-auth/api-keys.server";
 import { isBetterAuthUserBanned } from "@/lib/api-auth/ban-status.server";
-import { mintAccessToken, type TokenCredentialRef } from "@/lib/api-auth/jwt.server";
+import {
+  mintAccessToken,
+  mintVoiceAccessToken,
+  type TokenCredentialRef,
+} from "@/lib/api-auth/jwt.server";
+import { readImpersonatorId } from "@/lib/impersonation";
+import { isUuid } from "@/lib/uuid";
+import { VOICE_MAX_LIFETIME_SECONDS, isVoiceScopeRequest, voiceScope } from "@/lib/voice/token";
 import { audienceForResource, resolveRequestedResource } from "@/lib/api-auth/resources";
 import { normalizeScopes, scopesAuthorize } from "@/lib/api-auth/scopes";
 import { problemResponse, v1JsonResponse } from "@/lib/http/problem";
@@ -32,6 +39,17 @@ export const dynamic = "force-dynamic";
  * Grants:
  *   - `client_credentials` — `client_id` + `client_secret`.
  *   - `api_key`            — `api_key` (a `drk_…` key).
+ *   - `session`            — DevResponse Voice only (ADR-0003): the kit
+ *     session cookie's value in `session_token`, with `organization_id` and
+ *     `resource=<VOICE_PUBLIC_ORIGIN>/v1`. Refused with 400 `invalid_grant`
+ *     for an unknown or expired session, an impersonated one, a user who is
+ *     not an active member of an active organization, or a banned user.
+ *
+ * A request naming Voice's resource gets a Voice token whatever the grant:
+ * audience `devresponse-voice`, at most 900 s, `sub` the kit user ID
+ * (`app_users.id`), `org` the organization, and a `scope` worked out now from
+ * the person's Voice keys in it (`voiceScope`), never copied from the
+ * credential.
  *
  * Optional `scope` down-scopes the token to a subset of the credential's
  * scopes. Optional `resource` (RFC 8707, review #50/#53) selects the
@@ -150,6 +168,8 @@ export const POST = withV1Route(async function POST(request: NextRequest) {
   // A token must never outlive the key it was minted from (review #48).
   // `null` = the credential carries no expiry of its own (clients never do).
   let credentialExpiresAt: Date | null = null;
+  // The Better Auth session's id, for the session grant only.
+  let sessionId: string | null = null;
 
   if (grantType === "client_credentials") {
     if (!body.client_id || !body.client_secret) {
@@ -180,6 +200,45 @@ export const POST = withV1Route(async function POST(request: NextRequest) {
     credentialLabel = verified.id;
     credential = { kind: "api_key", id: verified.id };
     credentialExpiresAt = verified.expiresAt;
+  } else if (grantType === "session") {
+    // ADR-0003 (token spec rule 8). Every refusal is the same 400
+    // `invalid_grant`, so the answer does not tell a guessed value from an
+    // expired one, a member from a stranger, or an impersonation.
+    const invalidGrant = (detail: string) =>
+      problemResponse("invalid_grant", 400, request, { detail, headers: NO_STORE });
+    const sessionToken = body.session_token ?? "";
+    const requestedOrg = body.organization_id ?? "";
+    if (sessionToken === "" || sessionToken.length > 4096 || !isUuid(requestedOrg)) {
+      return invalidGrant("The session or organization is not valid for a token.");
+    }
+    // Loaded here, not at the top: it brings the Better Auth instance, which
+    // the credential grants never need.
+    const { getSessionByCookieValue } = await import("@/lib/auth-guard");
+    const session = await getSessionByCookieValue(sessionToken, request.headers);
+    if (!session) return invalidGrant("The session or organization is not valid for a token.");
+    const impersonatorId = readImpersonatorId(session);
+    if (impersonatorId) {
+      // Staff who help a customer use Voice's audited DR-Act-As instead. The
+      // row names the human behind the session (F-07).
+      await auditEvent({
+        eventType: "token.denied",
+        outcome: "denied",
+        actorBetterAuthUserId: impersonatorId,
+        organizationId: requestedOrg,
+        reason: "impersonated_session",
+        request,
+        metadata: { grantType, impersonatedBetterAuthUserId: session.user.id },
+      });
+      return invalidGrant("The session or organization is not valid for a token.");
+    }
+    principalBetterAuthUserId = session.user.id;
+    credentialScopes = [];
+    organizationId = requestedOrg;
+    credentialLabel = `session:${session.session.id}`;
+    // Never used for a session: it mints only Voice tokens, whose `cid` is
+    // `session:<id>` (below).
+    credential = { kind: "api_key", id: "" };
+    sessionId = session.session.id;
   } else {
     return problemResponse("unsupported_grant_type", 400, request, { headers: NO_STORE });
   }
@@ -201,6 +260,12 @@ export const POST = withV1Route(async function POST(request: NextRequest) {
   // resolution in resolveCaller).
   const access = await getUserAccessContext(principalBetterAuthUserId, { organizationId });
   if (decideSecureAccess(access.status, access.membershipStatus) !== "allow") {
+    if (sessionId !== null) {
+      return problemResponse("invalid_grant", 400, request, {
+        detail: "The session or organization is not valid for a token.",
+        headers: NO_STORE,
+      });
+    }
     return problemResponse("invalid_client", 401, request, {
       detail: "The credential's principal is not an active member.",
       headers: NO_STORE,
@@ -224,15 +289,59 @@ export const POST = withV1Route(async function POST(request: NextRequest) {
       request,
       metadata: { grantType, credential: credentialLabel },
     });
+    if (sessionId !== null) {
+      return problemResponse("invalid_grant", 400, request, {
+        detail: "The session or organization is not valid for a token.",
+        headers: NO_STORE,
+      });
+    }
     return problemResponse("invalid_client", 401, request, {
       detail: "The credential's principal is banned.",
       headers: NO_STORE,
     });
   }
 
+  // RFC 8707 resource indicator → audience (review #50/#53). The allow-list
+  // is derived from the deployment's own origin and, for Voice, from
+  // VOICE_PUBLIC_ORIGIN, never from the request, and an unknown resource is
+  // refused with the RFC's `invalid_target` rather than silently minted for
+  // the default. Omitted → the v1 API audience, exactly what every
+  // pre-existing client already receives. The session grant mints for Voice
+  // only.
+  const resource = resolveRequestedResource(
+    body.resource,
+    env.BETTER_AUTH_URL,
+    env.VOICE_PUBLIC_ORIGIN,
+  );
+  if (!resource || (sessionId !== null && resource.kind !== "voice")) {
+    return problemResponse("invalid_target", 400, request, {
+      detail: "The requested resource is not one this authorization server issues tokens for.",
+      headers: NO_STORE,
+    });
+  }
+  const requested = normalizeScopes(body.scope);
+
+  if (resource.kind === "voice") {
+    return mintVoiceToken({
+      request,
+      grantType,
+      principalBetterAuthUserId,
+      appUserId: access.appUserId,
+      permissions: access.permissions,
+      organizationId,
+      credentialScopes: sessionId !== null ? null : credentialScopes,
+      credentialExpiresAt,
+      cid: sessionId !== null ? `session:${sessionId}` : `${credential.kind}:${credential.id}`,
+      credentialLabel,
+      requested,
+      resource: resource.resource,
+      ttlSeconds: env.API_JWT_ACCESS_TTL_SECONDS,
+      operatorOrgId: env.VOICE_OPERATOR_ORG_ID ?? null,
+    });
+  }
+
   // Optional down-scoping: requested scopes must be a subset of the
   // credential's scopes (never a superset).
-  const requested = normalizeScopes(body.scope);
   let effectiveScopes = credentialScopes;
   if (requested.length > 0) {
     const exceeded = requested.filter((s) => !scopesAuthorize(credentialScopes, s));
@@ -245,18 +354,6 @@ export const POST = withV1Route(async function POST(request: NextRequest) {
     effectiveScopes = requested;
   }
 
-  // RFC 8707 resource indicator → audience (review #50/#53). The allow-list
-  // is derived from the deployment's own origin, never from the request, and
-  // an unknown resource is refused with the RFC's `invalid_target` rather
-  // than silently minted for the default. Omitted → the v1 API audience,
-  // exactly what every pre-existing client already receives.
-  const resource = resolveRequestedResource(body.resource, env.BETTER_AUTH_URL);
-  if (!resource) {
-    return problemResponse("invalid_target", 400, request, {
-      detail: "The requested resource is not one this authorization server issues tokens for.",
-      headers: NO_STORE,
-    });
-  }
   const audience = audienceForResource(resource.kind, env);
 
   // Cap the token's lifetime at the key's own expiry (review #48): a JWT that
@@ -329,3 +426,113 @@ export const POST = withV1Route(async function POST(request: NextRequest) {
     { headers: NO_STORE },
   );
 });
+
+/**
+ * Mints a DevResponse Voice token (ADR-0003; token spec rules 1 to 9, 13).
+ * The caller has verified the credential or session and that the person is an
+ * active, unbanned member of `organizationId` (rule 1).
+ */
+async function mintVoiceToken(input: {
+  request: NextRequest;
+  grantType: string;
+  principalBetterAuthUserId: string;
+  appUserId: string | null;
+  permissions: ReadonlyArray<string>;
+  organizationId: string | null;
+  /** `null` for the session grant, which carries the person's own authority. */
+  credentialScopes: ReadonlyArray<string> | null;
+  credentialExpiresAt: Date | null;
+  cid: string;
+  credentialLabel: string;
+  requested: string[];
+  resource: string;
+  ttlSeconds: number;
+  operatorOrgId: string | null;
+}) {
+  const { request } = input;
+  // A Voice token always names one organization (spec `token_claims.org`).
+  if (!input.organizationId || !input.appUserId) {
+    return problemResponse("invalid_request", 400, request, {
+      detail: "A Voice token needs a credential bound to one organization.",
+      headers: NO_STORE,
+    });
+  }
+  // The request's scope only narrows, and names Voice keys only (rule 4).
+  const invalid = input.requested.filter((scope) => !isVoiceScopeRequest(scope));
+  if (invalid.length > 0) {
+    return problemResponse("invalid_scope", 400, request, {
+      extra: { invalidScopes: invalid.slice(0, 20) },
+      headers: NO_STORE,
+    });
+  }
+  // Rules 5 and 6: what the person holds now, narrowed by the credential and
+  // the request; the operator keys only in the operator's organization.
+  const scopes = voiceScope({
+    heldPermissions: input.permissions,
+    credentialScopes: input.credentialScopes,
+    requestedScopes: input.requested,
+    organizationId: input.organizationId,
+    operatorOrgId: input.operatorOrgId,
+  });
+  // Rule 3: never past 900 s, nor past an API key's own expiry.
+  let ttlSeconds = Math.min(input.ttlSeconds, VOICE_MAX_LIFETIME_SECONDS);
+  if (input.credentialExpiresAt) {
+    const remaining = Math.floor((input.credentialExpiresAt.getTime() - Date.now()) / 1000);
+    if (remaining < 1) {
+      return problemResponse("invalid_client", 401, request, {
+        detail: "The API key has expired.",
+        headers: NO_STORE,
+      });
+    }
+    ttlSeconds = Math.min(ttlSeconds, remaining);
+  }
+
+  const jti = crypto.randomUUID();
+  let minted: Awaited<ReturnType<typeof mintVoiceAccessToken>>;
+  try {
+    minted = await mintVoiceAccessToken({
+      // Rule 13: the ID GET /api/v1/users/{id} accepts.
+      subject: input.appUserId,
+      organizationId: input.organizationId,
+      scopes,
+      jti,
+      ttlSeconds,
+      cid: input.cid,
+    });
+  } catch (error) {
+    return problemResponse("internal_error", 500, request, {
+      cause: error,
+      detail: "The token could not be signed.",
+      headers: NO_STORE,
+    });
+  }
+
+  await auditEvent({
+    eventType: "token.issued",
+    outcome: "success",
+    actorBetterAuthUserId: input.principalBetterAuthUserId,
+    appUserId: input.appUserId,
+    organizationId: input.organizationId,
+    request,
+    metadata: {
+      grantType: input.grantType,
+      credential: input.credentialLabel,
+      jti,
+      scopes,
+      resource: input.resource,
+      audience: minted.audience,
+      expiresIn: minted.expiresInSeconds,
+    },
+  });
+
+  return v1JsonResponse(
+    {
+      access_token: minted.token,
+      token_type: "Bearer",
+      expires_in: minted.expiresInSeconds,
+      scope: scopes.join(" "),
+    },
+    request,
+    { headers: NO_STORE },
+  );
+}

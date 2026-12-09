@@ -382,6 +382,7 @@ The kit issues the tokens and answers the lookups DevResponse Voice uses (ADR-00
 
 | Variable | Controls |
 | --- | --- |
+| `VOICE_PUBLIC_ORIGIN` | Voice's public origin, such as `https://voice.devresponse.com` (no path). The token endpoint mints a DevResponse Voice token for `resource=<VOICE_PUBLIC_ORIGIN>/v1`, and the session grant answers only for that resource. Unset: no Voice token can be minted (`invalid_target`). Checked at start-up: an http(s) origin with no path and no trailing slash (https in production). |
 | `VOICE_OPERATOR_ORG_ID` | The kit ID (a UUID) of the operator's own organization, DevResponse's: the only organization where a role may carry the Voice operator keys `voice.ops.read` and `voice.ops.manage`. Set Voice's own `VOICE_OPERATOR_ORG_ID` to the same value. Unset: no role can be given either key. Never inferred from the platform or default organization. |
 
 ### AI agent gateway (MCP)

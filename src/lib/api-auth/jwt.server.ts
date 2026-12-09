@@ -9,6 +9,7 @@ import {
   type CryptoKey,
 } from "jose";
 import { getServerEnv } from "@/lib/env";
+import { VOICE_AUDIENCE } from "@/lib/voice/token";
 
 /**
  * JWT access-token issuer + verifier and the JWKS publisher (design
@@ -220,6 +221,52 @@ export async function mintAccessToken(input: MintAccessTokenInput): Promise<Mint
     .sign(privateKey);
 
   return { token, jti: input.jti, expiresInSeconds: ttl, scopes: input.scopes, audience };
+}
+
+/**
+ * A DevResponse Voice token's claims (ADR-0003; token spec `token_claims`).
+ * `subject` is the kit user ID the user lookup accepts (`app_users.id`, rule
+ * 12), `cid` is `<source>:<id>` with source `session`, `api_key` or
+ * `oauth_client` (rule 7), and `scopes` are exact `voice.*` keys (rule 4).
+ */
+export interface MintVoiceTokenInput {
+  subject: string;
+  organizationId: string;
+  scopes: string[];
+  jti: string;
+  /** Already capped by the caller at 900 s and the credential's own expiry. */
+  ttlSeconds: number;
+  cid: string;
+}
+
+/**
+ * Signs a Voice token with the kit's signing key: `aud` is the one string
+ * `devresponse-voice`, so the kit's own resource servers refuse it
+ * (`verifyAccessToken` compares audiences) and Voice refuses every kit token.
+ */
+export async function mintVoiceAccessToken(input: MintVoiceTokenInput): Promise<MintedAccessToken> {
+  const env = getServerEnv();
+  const { privateKey, kid } = await getKeyMaterial();
+  const token = await new SignJWT({
+    scope: input.scopes.join(" "),
+    org: input.organizationId,
+    cid: input.cid,
+  })
+    .setProtectedHeader({ alg: ALG, kid, typ: "JWT" })
+    .setIssuer(env.API_JWT_ISSUER ?? env.BETTER_AUTH_URL)
+    .setAudience(VOICE_AUDIENCE)
+    .setSubject(input.subject)
+    .setJti(input.jti)
+    .setIssuedAt()
+    .setExpirationTime(`${input.ttlSeconds}s`)
+    .sign(privateKey);
+  return {
+    token,
+    jti: input.jti,
+    expiresInSeconds: input.ttlSeconds,
+    scopes: input.scopes,
+    audience: VOICE_AUDIENCE,
+  };
 }
 
 export interface VerifiedAccessToken {

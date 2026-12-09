@@ -470,6 +470,14 @@ const serverEnvSchema = z
      * token that carries an operator key for any other organization.
      */
     VOICE_OPERATOR_ORG_ID: optionalNonEmpty().pipe(z.uuid().optional()),
+    /**
+     * DevResponse Voice's public origin, written exactly (`https://voice.example.com`,
+     * no trailing slash). The token endpoint mints a Voice token for the
+     * resource `<VOICE_PUBLIC_ORIGIN>/v1` and nothing else; unset, that
+     * resource is `invalid_target` like any unknown one. A setting, never
+     * taken from a request.
+     */
+    VOICE_PUBLIC_ORIGIN: optionalNonEmpty(),
     /* ----------------------------------------------------------------- */
     /*  MCP agent gateway (design docs/design-mcp-agent-gateway.md)      */
     /* ----------------------------------------------------------------- */
@@ -686,6 +694,7 @@ const serverEnvSchema = z
       ["API_JWT_ISSUER", env.API_JWT_ISSUER, true],
       ["MCP_DISPATCH_BASE_URL", env.MCP_DISPATCH_BASE_URL, false],
       ["MAILGUN_BASE_URL", env.MAILGUN_BASE_URL, false],
+      ["VOICE_PUBLIC_ORIGIN", env.VOICE_PUBLIC_ORIGIN, true],
     ];
     for (const [key, value, exact] of origins) {
       if (typeof value !== "string") continue;

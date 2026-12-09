@@ -52,8 +52,11 @@ import { REQUEST_TARGET_HEADER } from "@/lib/request-id";
  */
 const sessionByRequestHeaders = new WeakMap<object, ReturnType<typeof readSession>>();
 
-async function readSession(requestHeaders: Headers) {
-  const session = await auth.api.getSession({ headers: withTrustedClientIp(requestHeaders) });
+async function readSession(requestHeaders: Headers, options: { disableRefresh?: boolean } = {}) {
+  const session = await auth.api.getSession({
+    headers: withTrustedClientIp(requestHeaders),
+    ...(options.disableRefresh ? { query: { disableRefresh: true } } : {}),
+  });
   if (!session) return null;
 
   // F-08: an impersonation session is ALSO capped at one hour from creation,
@@ -141,6 +144,36 @@ export async function getCurrentSession() {
   // request. The rejection is still delivered to every awaiting caller.
   void pending.catch(() => sessionByRequestHeaders.delete(requestHeaders));
   return pending;
+}
+
+const COOKIE_VALUE = /^[\x21\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]{1,4096}$/;
+
+/**
+ * The session a kit session cookie's VALUE names, for the Voice session grant
+ * (ADR-0003, token spec rule 8): the Voice UI sends the cookie's value in the
+ * request body, never as a Cookie header, so the token endpoint cannot be
+ * driven by a browser's ambient cookie.
+ *
+ * Better Auth verifies the value's signature and expiry exactly as for a
+ * cookie: it is handed to `getSession` as the one cookie of a fresh header
+ * set, under the name this deployment's session cookie has, with the
+ * request's other headers (the trusted client IP among them) and never its own
+ * Cookie header. The refresh is disabled, so exchanging a session for a token
+ * never extends it. The lifetime caps (`readSession`: the absolute lifetime,
+ * the impersonation hour, a handoff session's hours) apply as on every other
+ * path; it is not memoized, since each grant names its own session.
+ */
+export async function getSessionByCookieValue(cookieValue: string, requestHeaders: Headers) {
+  // A cookie value is visible ASCII without `;`, `,`, `"`, `\` or spaces
+  // (RFC 6265 cookie-octet); anything else could smuggle a second cookie
+  // into the header built below, so it names no session.
+  if (!COOKIE_VALUE.test(cookieValue)) return null;
+  const ctx = await auth.$context;
+  const name = ctx.authCookies.sessionToken.name;
+  const lookupHeaders = new Headers(requestHeaders);
+  lookupHeaders.delete("cookie");
+  lookupHeaders.set("cookie", `${name}=${cookieValue}`);
+  return readSession(lookupHeaders, { disableRefresh: true });
 }
 
 /**

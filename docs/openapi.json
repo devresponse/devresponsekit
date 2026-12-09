@@ -24,6 +24,10 @@
       "description": "User administration."
     },
     {
+      "name": "Voice",
+      "description": "DevResponse Voice's lookups, read only by the platform client holding exactly `platform.voice.lookup` (ADR-0003)."
+    },
+    {
       "name": "API keys",
       "description": "API-key governance (admin)."
     },
@@ -553,6 +557,116 @@
         "properties": {
           "user": {
             "$ref": "#/components/schemas/UserDetail"
+          }
+        },
+        "required": [
+          "user"
+        ]
+      },
+      "VoicePersonRef": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "user_id"
+        ]
+      },
+      "VoiceOrganization": {
+        "type": "object",
+        "description": "An organization as DevResponse Voice sees it (token spec `organization_response`). The three lists are the active members who hold the named permissions now; any may be empty, and all are empty unless `status` is `active`.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "suspended",
+              "deleted"
+            ]
+          },
+          "owners": {
+            "type": "array",
+            "description": "Members holding `voice.credentials.manage` or `admin.users.manage`.",
+            "items": {
+              "$ref": "#/components/schemas/VoicePersonRef"
+            }
+          },
+          "billing_managers": {
+            "type": "array",
+            "description": "Members holding `voice.billing.manage`.",
+            "items": {
+              "$ref": "#/components/schemas/VoicePersonRef"
+            }
+          },
+          "call_readers": {
+            "type": "array",
+            "description": "Members holding `voice.calls.read` or `voice.calls.manage`.",
+            "items": {
+              "$ref": "#/components/schemas/VoicePersonRef"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "owners",
+          "billing_managers",
+          "call_readers"
+        ]
+      },
+      "VoiceOrganizationEnvelope": {
+        "type": "object",
+        "properties": {
+          "organization": {
+            "$ref": "#/components/schemas/VoiceOrganization"
+          }
+        },
+        "required": [
+          "organization"
+        ]
+      },
+      "VoiceUserEnvelope": {
+        "type": "object",
+        "description": "The platform client's answer (token spec `user_response`).",
+        "properties": {
+          "user": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "primary_email": {
+                "type": "string",
+                "format": "email",
+                "maxLength": 320
+              },
+              "display_name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "id",
+              "primary_email",
+              "display_name"
+            ]
           }
         },
         "required": [
@@ -1685,6 +1799,7 @@
           "Users"
         ],
         "summary": "Read a user (emits a weak ETag for optimistic concurrency)",
+        "description": "DevResponse Voice's platform client (`platform.voice.lookup`, ADR-0003) gets `VoiceUserEnvelope` instead, without an ETag, and only for an active person with an active membership in an active organization; anyone else is `404`.",
         "parameters": [
           {
             "name": "id",
@@ -1700,6 +1815,11 @@
           {
             "bearerAuth": [
               "admin.users.read"
+            ]
+          },
+          {
+            "bearerAuth": [
+              "platform.voice.lookup"
             ]
           }
         ],
@@ -1717,13 +1837,69 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserDetailEnvelope"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/UserDetailEnvelope"
+                    },
+                    {
+                      "$ref": "#/components/schemas/VoiceUserEnvelope"
+                    }
+                  ]
                 }
               }
             }
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/organizations/{id}": {
+      "get": {
+        "operationId": "getVoiceOrganization",
+        "tags": [
+          "Voice"
+        ],
+        "summary": "Read an organization for DevResponse Voice",
+        "description": "Only the platform client, holding exactly `platform.voice.lookup`, reads this: any organization, by ID, no listing. A deleted organization is `200` with status `deleted` and its last name; `404` is only for an ID the kit never had. Every answer is audited as `voice.lookup`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "platform.voice.lookup"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceOrganizationEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"

@@ -464,12 +464,19 @@ const MIGRATIONS = path.join(process.cwd(), "src/db/migrations");
 const BASE = "0001-initial-schema.sql";
 const RELEASE = "0002-release.sql";
 const VOICE = "0003-voice-permissions.sql";
+const DELETED_ORGS = "0004-voice-deleted-organizations.sql";
 const FILES = new Map(
-  [BASE, RELEASE, VOICE].map((id) => [id, readFileSync(path.join(MIGRATIONS, id), "utf8")]),
+  [BASE, RELEASE, VOICE, DELETED_ORGS].map((id) => [
+    id,
+    readFileSync(path.join(MIGRATIONS, id), "utf8"),
+  ]),
 );
 const sum = (id: string) => migrationChecksum(FILES.get(id)!);
 /** The core files after the consolidation, ledgered at this build's checksums. */
-const laterRows = (): LedgerRow[] => [{ id: VOICE, checksum: sum(VOICE) }];
+const laterRows = (): LedgerRow[] => [
+  { id: VOICE, checksum: sum(VOICE) },
+  { id: DELETED_ORGS, checksum: sum(DELETED_ORGS) },
+];
 const FOLDS = CONSOLIDATED_CORE_MIGRATIONS[RELEASE]!.folds;
 const foldRows = (): LedgerRow[] => FOLDS.map((fold) => ({ id: fold.id, checksum: fold.checksum }));
 
@@ -492,7 +499,7 @@ describe("evaluateLedger", () => {
       warnings: [],
     });
     expect(evaluateLedger([], FILES).reasons).toEqual([
-      `the ledger lacks ${BASE}, ${RELEASE}, ${VOICE}`,
+      `the ledger lacks ${BASE}, ${RELEASE}, ${VOICE}, ${DELETED_ORGS}`,
     ]);
   });
 
@@ -559,6 +566,7 @@ describe("evaluateLedger", () => {
     const files = new Map([
       [BASE, FILES.get(BASE)!],
       [VOICE, FILES.get(VOICE)!],
+      [DELETED_ORGS, FILES.get(DELETED_ORGS)!],
     ]);
     expect(evaluateLedger(rows, files)).toEqual({
       status: "ok",

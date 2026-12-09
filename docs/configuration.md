@@ -385,6 +385,30 @@ The kit issues the tokens and answers the lookups DevResponse Voice uses (ADR-00
 | `VOICE_PUBLIC_ORIGIN` | Voice's public origin, such as `https://voice.devresponse.com` (no path). The token endpoint mints a DevResponse Voice token for `resource=<VOICE_PUBLIC_ORIGIN>/v1`, and the session grant answers only for that resource. Unset: no Voice token can be minted (`invalid_target`). Checked at start-up: an http(s) origin with no path and no trailing slash (https in production). |
 | `VOICE_OPERATOR_ORG_ID` | The kit ID (a UUID) of the operator's own organization, DevResponse's: the only organization where a role may carry the Voice operator keys `voice.ops.read` and `voice.ops.manage`. Set Voice's own `VOICE_OPERATOR_ORG_ID` to the same value. Unset: no role can be given either key. Never inferred from the platform or default organization. |
 
+**Connecting Voice, step by step** (staging first; Voice's sign-in test needs all of it):
+
+1. **`VOICE_OPERATOR_ORG_ID`**: the kit ID of the organization DevResponse's own staff belong to. On a stock install that is the default organization (`select id from app_organizations where is_default`, also shown in Administrator → Organizations), but confirm it is the one your staff are members of. Set the same UUID in Voice's `VOICE_OPERATOR_ORG_ID`. Then, as a super admin, give a role of that organization the operator keys and assign it to each operator by hand.
+2. **`VOICE_PUBLIC_ORIGIN`**: the Voice API's public origin, exactly as Voice names its own resource (Voice's resource is that origin plus `/v1`). Voice's kit URL setting is this kit's origin, which is also the `iss` of every token.
+3. **`COOKIE_DOMAIN`** on the kit: the parent domain the kit and the Voice UI share (for example `.devresponse.com` with the kit at `app.devresponse.com` and the Voice UI at `voice.devresponse.com`). The Voice UI is an Option C satellite, so it gets the same `COOKIE_DOMAIN`, `BETTER_AUTH_SECRET`, database and `DB_SCHEMA` as the kit ([Satellite Apps §5.2](./integration-satellite-apps.md#52-option-c-configuration)). Read the warning on `COOKIE_DOMAIN` above first: once it is set, every host under the domain receives the session cookie, and an A/B satellite there is no longer contained. Check sign-in on the kit itself after the change.
+4. **Register the Voice UI as an enterprise application** (Administrator → Enterprise apps, as a super admin; `admin.apps.manage`), so the app switcher lists it: id `voice`, origin the Voice UI's origin, audience `<SSO_HANDOFF_AUDIENCE_PREFIX>:voice`, status available. Its host must be covered by `SSO_ALLOWED_ORIGIN_SUFFIXES` ([Satellite Apps §3.1](./integration-satellite-apps.md#31-primary-side-the-issuer)).
+5. **Register the platform client** Voice reads organizations and people with. Signed in to the kit as a super admin, in a browser, with no impersonation, run in the browser console on the kit's own origin:
+
+   ```js
+   const me = await (await fetch("/api/v1/me")).json();
+   const res = await fetch("/api/v1/admin/oauth-clients", {
+     method: "POST",
+     headers: { "content-type": "application/json" },
+     body: JSON.stringify({
+       name: "DevResponse Voice",
+       scopes: ["platform.voice.lookup"],
+       serviceAppUserId: me.appUserId,
+     }),
+   });
+   console.log(res.status, await res.json());
+   ```
+
+   The answer shows `clientId` and `clientSecret` once; put them in Voice's settings for its kit client, never anywhere else. A second registration is refused (`409`) while one is active. To rotate, use `POST /api/v1/admin/oauth-clients/{id}/rotate-secret`; to replace it, revoke it first.
+
 ### AI agent gateway (MCP)
 
 | Variable | Controls |

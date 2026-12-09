@@ -2,12 +2,17 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/db/database";
 import { auditEvent } from "@/lib/audit.server";
-import { requireApiPermission, enforceApiRateLimit } from "@/lib/api-auth/v1-guard.server";
+import {
+  requireApiPermission,
+  enforceApiRateLimit,
+  type ApiGrant,
+} from "@/lib/api-auth/v1-guard.server";
 import { createOauthClient, listOauthClients } from "@/lib/api-auth/oauth-clients.server";
 import { IssuingCredentialRevokedError } from "@/lib/api-auth/issuance-fence.server";
 import { normalizeScopes } from "@/lib/api-auth/scopes";
 import { unissuableScopes } from "@/lib/api-auth/issuance";
 import {
+  actingOrganizationId,
   ownerOutranksActor,
   resolveOrgScope,
   userHasMembershipInOrg,
@@ -18,6 +23,14 @@ import { isUuid } from "@/lib/admin/user-target.server";
 import { problemResponse, v1JsonResponse } from "@/lib/http/problem";
 import { parseCredentialStatusParam, V1_CREDENTIAL_LIST } from "@/lib/api-auth/v1-list-contract";
 import { withV1Route } from "@/lib/http/route-handler.server";
+import {
+  isPlatformClientConflict,
+  platformClientProblem,
+} from "@/lib/voice/platform-client.server";
+import {
+  PLATFORM_VOICE_LOOKUP_SCOPE,
+  carriesPlatformLookupScope,
+} from "@/lib/voice/platform-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -113,6 +126,20 @@ export const POST = withV1Route(async function POST(request: NextRequest) {
     return problemResponse("invalid_request", 400, request, { requestId: grant.requestId });
   }
 
+  // ADR-0003 (token spec rule 10): DevResponse Voice's platform client takes
+  // its own path. Its scope is outside the catalog, so the ordinary path below
+  // would refuse it anyway; this one says why, and registers it only for a
+  // super admin at a browser, alone, once.
+  const platformClient = carriesPlatformLookupScope(normalizeScopes(parsed.data.scopes));
+  if (platformClient) {
+    const problem = await platformClientProblem(grant.caller, {
+      scopes: normalizeScopes(parsed.data.scopes),
+      serviceAppUserId: parsed.data.serviceAppUserId,
+      organizationId: parsed.data.organizationId,
+    });
+    if (problem) return refusePlatformClient(request, grant, parsed.data, problem);
+  }
+
   // The service principal must exist as an app user.
   const serviceUser = await db
     .selectFrom("app_users")
@@ -167,16 +194,20 @@ export const POST = withV1Route(async function POST(request: NextRequest) {
   }
 
   const scopes = normalizeScopes(parsed.data.scopes);
-  const ungrantable = unissuableScopes({
-    issuer: {
-      appUserId: grant.caller.access.appUserId,
-      permissions: grant.caller.access.permissions,
-      grantedScopes: grant.caller.grantedScopes,
-      impersonatorId: grant.caller.impersonatorId,
-    },
-    ownerAppUserId: serviceUser.id,
-    scopes,
-  });
+  // The platform client's scope is outside the catalog, so the issuance rule
+  // would refuse it; `platformClientProblem` above held it to stricter terms.
+  const ungrantable = platformClient
+    ? []
+    : unissuableScopes({
+        issuer: {
+          appUserId: grant.caller.access.appUserId,
+          permissions: grant.caller.access.permissions,
+          grantedScopes: grant.caller.grantedScopes,
+          impersonatorId: grant.caller.impersonatorId,
+        },
+        ownerAppUserId: serviceUser.id,
+        scopes,
+      });
   if (ungrantable.length > 0) {
     return problemResponse("invalid_scope", 403, request, {
       detail: "You cannot grant scopes you do not hold.",
@@ -240,6 +271,10 @@ export const POST = withV1Route(async function POST(request: NextRequest) {
       issuedVia: grant.caller.source ?? null,
     });
   } catch (error) {
+    if (platformClient && isPlatformClientConflict(error)) {
+      // A concurrent registration won the unique index (0004).
+      return refusePlatformClient(request, grant, parsed.data, "platform_client_exists");
+    }
     if (!(error instanceof IssuingCredentialRevokedError)) throw error;
     await auditEvent({
       eventType: "oauth_client.create_denied",
@@ -267,7 +302,12 @@ export const POST = withV1Route(async function POST(request: NextRequest) {
     organizationId,
     request,
     requestId: grant.requestId,
-    metadata: { clientRowId: created.id, clientId: created.client_id, scopes },
+    metadata: {
+      clientRowId: created.id,
+      clientId: created.client_id,
+      scopes,
+      ...(platformClient ? { platformClient: true } : {}),
+    },
   });
 
   return v1JsonResponse(
@@ -283,3 +323,37 @@ export const POST = withV1Route(async function POST(request: NextRequest) {
     { status: 201, requestId: grant.requestId },
   );
 });
+
+/**
+ * Refuses a platform-client registration (ADR-0003;
+ * `src/lib/voice/platform-client.server.ts`), audited with the rule broken.
+ */
+async function refusePlatformClient(
+  request: NextRequest,
+  grant: ApiGrant,
+  input: z.infer<typeof createSchema>,
+  reason: string,
+) {
+  await auditEvent({
+    eventType: "oauth_client.create_denied",
+    outcome: "denied",
+    actorBetterAuthUserId: grant.caller.betterAuthUserId,
+    appUserId: input.serviceAppUserId,
+    organizationId: actingOrganizationId(grant.caller.access),
+    reason,
+    request,
+    requestId: grant.requestId,
+    metadata: { scopes: normalizeScopes(input.scopes), platformClient: true },
+  });
+  return reason === "platform_client_exists"
+    ? problemResponse("conflict", 409, request, {
+        detail: "An active platform client already exists; revoke it first.",
+        extra: { reason },
+        requestId: grant.requestId,
+      })
+    : problemResponse("forbidden", 403, request, {
+        detail: `Only a super admin at a browser registers the platform client, holding only ${PLATFORM_VOICE_LOOKUP_SCOPE}, for themselves and no organization.`,
+        extra: { reason },
+        requestId: grant.requestId,
+      });
+}

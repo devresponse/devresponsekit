@@ -401,6 +401,7 @@ describe("comparePrivileges", () => {
     facts.functions = {
       "app_audit_events_prune(integer, integer)": false,
       "app_users_pseudonymise(uuid)": null,
+      "app_organizations_record_deletion()": true,
     };
     facts.schemaUsage = false;
     facts.schemaCreate = true;

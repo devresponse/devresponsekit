@@ -527,3 +527,66 @@ describe("resolveCallerDetailed — rejection reasons for the other paths", () =
     });
   });
 });
+
+describe("resolveCaller — the platform scope (ADR-0003, token spec rule 10)", () => {
+  const PLATFORM = "platform.voice.lookup";
+  const platformToken = (over: Record<string, unknown> = {}) =>
+    verifiedToken({
+      organizationId: null,
+      scopes: [PLATFORM],
+      credential: { kind: "oauth_client", id: "client-1" },
+      ...over,
+    });
+
+  beforeEach(() => {
+    env.API_JWT_ENABLED = true;
+    env.API_KEYS_ENABLED = true;
+  });
+
+  it("refuses a platform token everywhere but the Voice lookups", async () => {
+    verifyAccessToken.mockResolvedValue(platformToken());
+    readActiveSourceCredential.mockResolvedValue({ scopes: [PLATFORM] });
+    expect(await mod.resolveCallerDetailed(req("Bearer eyJ.a.b"))).toEqual({
+      ok: false,
+      reason: "invalid_credential",
+    });
+    // The MCP gateway passes its own audience, and is refused the same way.
+    expect(
+      await mod.resolveCallerDetailed(req("Bearer eyJ.a.b"), { expectedAudience: "mcp" }),
+    ).toEqual({ ok: false, reason: "invalid_credential" });
+  });
+
+  it("admits it, with its scope, when the lookup asks", async () => {
+    verifyAccessToken.mockResolvedValue(platformToken());
+    readActiveSourceCredential.mockResolvedValue({ scopes: [PLATFORM] });
+    const result = await mod.resolveCallerDetailed(req("Bearer eyJ.a.b"), {
+      allowPlatformLookup: true,
+    });
+    expect(result).toMatchObject({ ok: true, caller: { kind: "jwt", grantedScopes: [PLATFORM] } });
+  });
+
+  it("refuses a token whose claim carries the scope beside others", async () => {
+    verifyAccessToken.mockResolvedValue(platformToken({ scopes: [PLATFORM, "admin.users.read"] }));
+    readActiveSourceCredential.mockResolvedValue({ scopes: ["admin.users.read"] });
+    expect((await mod.resolveCallerDetailed(req("Bearer eyJ.a.b"))).ok).toBe(false);
+  });
+
+  it("refuses an API key carrying the scope (none can be issued it)", async () => {
+    verifyApiKey.mockResolvedValue({
+      id: "key-1",
+      betterAuthUserId: "ba1",
+      organizationId: null,
+      scopes: [PLATFORM],
+    });
+    expect(await mod.resolveCallerDetailed(req("Bearer drk_live_abc"))).toEqual({
+      ok: false,
+      reason: "invalid_credential",
+    });
+  });
+
+  it("leaves every other token as it was", async () => {
+    verifyAccessToken.mockResolvedValue(verifiedToken({ scopes: ["*"] }));
+    readActiveSourceCredential.mockResolvedValue({ scopes: ["*"] });
+    expect((await mod.resolveCallerDetailed(req("Bearer eyJ.a.b"))).ok).toBe(true);
+  });
+});

@@ -80,6 +80,11 @@ export function buildOpenApiDocument(baseUrl: string): Record<string, unknown> {
       { name: "Auth", description: "Obtain access tokens." },
       { name: "Account", description: "The authenticated caller's own identity and API keys." },
       { name: "Users", description: "User administration." },
+      {
+        name: "Voice",
+        description:
+          "DevResponse Voice's lookups, read only by the platform client holding exactly `platform.voice.lookup` (ADR-0003).",
+      },
       { name: "API keys", description: "API-key governance (admin)." },
       { name: "OAuth clients", description: "OAuth2 client-credentials governance (admin)." },
       { name: "Audit", description: "Read the audit log." },
@@ -272,6 +277,58 @@ export function buildOpenApiDocument(baseUrl: string): Record<string, unknown> {
         UserDetailEnvelope: {
           type: "object",
           properties: { user: ref("UserDetail") },
+          required: ["user"],
+        },
+        VoicePersonRef: {
+          type: "object",
+          properties: { user_id: uuid() },
+          required: ["user_id"],
+        },
+        VoiceOrganization: {
+          type: "object",
+          description:
+            "An organization as DevResponse Voice sees it (token spec `organization_response`). The three lists are the active members who hold the named permissions now; any may be empty, and all are empty unless `status` is `active`.",
+          properties: {
+            id: uuid(),
+            name: { type: "string", minLength: 1, maxLength: 200 },
+            status: { type: "string", enum: ["active", "suspended", "deleted"] },
+            owners: {
+              type: "array",
+              description: "Members holding `voice.credentials.manage` or `admin.users.manage`.",
+              items: ref("VoicePersonRef"),
+            },
+            billing_managers: {
+              type: "array",
+              description: "Members holding `voice.billing.manage`.",
+              items: ref("VoicePersonRef"),
+            },
+            call_readers: {
+              type: "array",
+              description: "Members holding `voice.calls.read` or `voice.calls.manage`.",
+              items: ref("VoicePersonRef"),
+            },
+          },
+          required: ["id", "name", "status", "owners", "billing_managers", "call_readers"],
+        },
+        VoiceOrganizationEnvelope: {
+          type: "object",
+          properties: { organization: ref("VoiceOrganization") },
+          required: ["organization"],
+        },
+        VoiceUserEnvelope: {
+          type: "object",
+          description: "The platform client's answer (token spec `user_response`).",
+          properties: {
+            user: {
+              type: "object",
+              properties: {
+                id: uuid(),
+                primary_email: { type: "string", format: "email", maxLength: 320 },
+                display_name: { ...nullableString(), maxLength: 200 },
+              },
+              required: ["id", "primary_email", "display_name"],
+            },
+          },
           required: ["user"],
         },
         CreateUserRequest: {
@@ -616,17 +673,39 @@ export function buildOpenApiDocument(baseUrl: string): Record<string, unknown> {
           operationId: "getUser",
           tags: ["Users"],
           summary: "Read a user (emits a weak ETag for optimistic concurrency)",
+          description:
+            "DevResponse Voice's platform client (`platform.voice.lookup`, ADR-0003) gets `VoiceUserEnvelope` instead, without an ETag, and only for an active person with an active membership in an active organization; anyone else is `404`.",
           parameters: [pathId()],
-          security: [{ bearerAuth: ["admin.users.read"] }],
+          security: [
+            { bearerAuth: ["admin.users.read"] },
+            { bearerAuth: ["platform.voice.lookup"] },
+          ],
           responses: {
             "200": {
               description: "OK",
               headers: {
                 ETag: { schema: { type: "string" }, description: "Weak ETag from `updated_at`." },
               },
-              ...json(ref("UserDetailEnvelope")),
+              ...json({ oneOf: [ref("UserDetailEnvelope"), ref("VoiceUserEnvelope")] }),
             },
             "400": errRef("BadRequest"),
+            "404": errRef("NotFound"),
+          },
+        },
+      },
+      "/organizations/{id}": {
+        get: {
+          operationId: "getVoiceOrganization",
+          tags: ["Voice"],
+          summary: "Read an organization for DevResponse Voice",
+          description:
+            "Only the platform client, holding exactly `platform.voice.lookup`, reads this: any organization, by ID, no listing. A deleted organization is `200` with status `deleted` and its last name; `404` is only for an ID the kit never had. Every answer is audited as `voice.lookup`.",
+          parameters: [pathId()],
+          security: [{ bearerAuth: ["platform.voice.lookup"] }],
+          responses: {
+            "200": { description: "OK", ...json(ref("VoiceOrganizationEnvelope")) },
+            "401": errRef("Unauthorized"),
+            "403": errRef("Forbidden"),
             "404": errRef("NotFound"),
           },
         },

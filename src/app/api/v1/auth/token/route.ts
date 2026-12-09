@@ -22,6 +22,7 @@ import {
 import { readImpersonatorId } from "@/lib/impersonation";
 import { isUuid } from "@/lib/uuid";
 import { VOICE_MAX_LIFETIME_SECONDS, isVoiceScopeRequest, voiceScope } from "@/lib/voice/token";
+import { carriesPlatformLookupScope, isPlatformLookupScopeSet } from "@/lib/voice/platform-scope";
 import { audienceForResource, resolveRequestedResource } from "@/lib/api-auth/resources";
 import { normalizeScopes, scopesAuthorize } from "@/lib/api-auth/scopes";
 import { problemResponse, v1JsonResponse } from "@/lib/http/problem";
@@ -320,6 +321,27 @@ export const POST = withV1Route(async function POST(request: NextRequest) {
     });
   }
   const requested = normalizeScopes(body.scope);
+
+  // ADR-0003 (token spec rule 10): the platform client mints one thing, a kit
+  // v1 token carrying exactly `platform.voice.lookup`, which opens the two
+  // Voice lookups and nothing else. No Voice token, no MCP token; and a
+  // credential carrying the scope beside others, or bound to an organization,
+  // is not the platform client and mints nothing.
+  if (carriesPlatformLookupScope(credentialScopes)) {
+    if (
+      credential.kind !== "oauth_client" ||
+      !isPlatformLookupScopeSet(credentialScopes) ||
+      organizationId !== null
+    ) {
+      return problemResponse("invalid_client", 401, request, { headers: NO_STORE });
+    }
+    if (resource.kind !== "v1") {
+      return problemResponse("invalid_target", 400, request, {
+        detail: "The platform client's tokens are for the kit's own API only.",
+        headers: NO_STORE,
+      });
+    }
+  }
 
   if (resource.kind === "voice") {
     return mintVoiceToken({

@@ -118,6 +118,9 @@ const V1_EXEMPT: Record<string, string> = {
   // Public, unauthenticated, platform-global — no tenant data.
   "api/v1/jwks.json/route.ts#GET": "public JWKS; platform-global signing keys, no tenant data",
   "api/v1/openapi.json/route.ts#GET": "public API description; platform-global, no tenant data",
+  // ADR-0003: the one deliberate cross-tenant machine read (token spec rule 10).
+  "api/v1/organizations/[id]/route.ts#GET":
+    "DevResponse Voice's organization lookup: only the platform client (exactly platform.voice.lookup, no organization) passes requirePlatformLookup, which the caller resolver refuses everywhere else; by ID only, no listing, every use audited",
 };
 
 // Review #28: every OTHER `src/app/api/**` handler (outside administrator/**

@@ -42,6 +42,10 @@ const FROZEN: ReadonlyArray<[id: string, sha256: string]> = [
     "0003-voice-permissions.sql",
     "80a69587668c242e3ac55f0037838849873c0a67498a04dd64efd3a47add2de5",
   ],
+  [
+    "0004-voice-deleted-organizations.sql",
+    "c5f37c79e4cbff0074c38011360e48ed75095fe42eae0201d890150628a30b09",
+  ],
 ];
 
 describe("normalizeMigrationSql", () => {

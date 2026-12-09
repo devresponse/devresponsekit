@@ -65,6 +65,10 @@ export const TABLE_GRANTS: Readonly<Record<string, readonly GrantablePrivilege[]
   // No runtime path deletes a user: erasure goes through the SECURITY
   // DEFINER app_users_pseudonymise, and nothing calls deleteFrom("app_users").
   app_users: ["SELECT", "INSERT", "UPDATE"],
+  // ADR-0003 (0004): written only by the owner-owned trigger that records an
+  // organization's deletion, so a runtime write could forge a deletion or
+  // free a deleted ID for reuse.
+  app_deleted_organizations: ["SELECT"],
   app_api_keys: FULL_DML,
   app_email_templates: FULL_DML,
   app_enterprise_applications: FULL_DML,
@@ -104,6 +108,11 @@ export interface FunctionGrant {
 export const FUNCTION_GRANTS: readonly FunctionGrant[] = [
   { name: "app_audit_events_prune", args: ["integer", "integer"] },
   { name: "app_users_pseudonymise", args: ["uuid"] },
+  // ADR-0003 (0004): the trigger that records a deleted organization, owner-owned
+  // so the runtime role needs no write on app_deleted_organizations. Postgres
+  // refuses to run a trigger function except as a trigger, so EXECUTE on it
+  // lets the runtime role do nothing it could not already (delete an org).
+  { name: "app_organizations_record_deletion", args: [] },
 ];
 
 /** What the runtime role holds on DB_SCHEMA itself: never CREATE. */

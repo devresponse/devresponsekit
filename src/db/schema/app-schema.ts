@@ -39,6 +39,19 @@ export interface AppOrganizationsTable {
   updated_at: GeneratedTimestamp;
 }
 
+/**
+ * One row per organization the kit has deleted (0004, ADR-0003): its ID and
+ * last name, written by a trigger in the deleting transaction. DevResponse
+ * Voice's organization lookup answers `deleted` from it, and a trigger on
+ * `app_organizations` refuses to give a recorded ID to a new organization.
+ * The runtime role only reads it.
+ */
+export interface AppDeletedOrganizationsTable {
+  id: string;
+  name: string;
+  deleted_at: GeneratedTimestamp;
+}
+
 export interface AppProviderOrganizationsTable {
   id: Generated<string>;
   organization_id: string;
@@ -392,6 +405,7 @@ export interface AppRateLimitsTable {
 
 export interface AppDatabase {
   app_organizations: AppOrganizationsTable;
+  app_deleted_organizations: AppDeletedOrganizationsTable;
   app_provider_organizations: AppProviderOrganizationsTable;
   app_organization_auth_settings: AppOrganizationAuthSettingsTable;
   app_organization_invitations: AppOrganizationInvitationsTable;

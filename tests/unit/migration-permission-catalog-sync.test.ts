@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { ADMIN_PERMISSION_CATALOG, SUPERADMIN_PERMISSION } from "@/lib/admin/permissions";
+import { VOICE_PERMISSION_CATALOG } from "@/lib/voice/permissions";
 
 /**
  * Drift guard between the CORE migrations' baseline `app_permissions` seed and
@@ -75,5 +76,20 @@ describe("core migrations ↔ ADMIN_PERMISSION_CATALOG sync", () => {
 
   it("seeds the superuser marker", () => {
     expect(seeded.has(SUPERADMIN_PERMISSION)).toBe(true);
+  });
+});
+
+describe("core migrations ↔ VOICE_PERMISSION_CATALOG sync (ADR-0003)", () => {
+  const seeded = collectSeededPermissions();
+
+  it("seeds every Voice key with the exact catalog description, and no other voice.* key", () => {
+    for (const { key, description } of VOICE_PERMISSION_CATALOG) {
+      expect(seeded.get(key), `description drift for '${key}'`).toBe(description);
+    }
+    const catalogKeys = new Set(VOICE_PERMISSION_CATALOG.map((p) => p.key));
+    const unknown = [...seeded.keys()].filter(
+      (key) => key.startsWith("voice.") && !catalogKeys.has(key),
+    );
+    expect(unknown).toEqual([]);
   });
 });

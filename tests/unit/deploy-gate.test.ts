@@ -463,10 +463,13 @@ describe("evaluateRuntimePrivileges and evaluateOwnerRatchet (DEP3)", () => {
 const MIGRATIONS = path.join(process.cwd(), "src/db/migrations");
 const BASE = "0001-initial-schema.sql";
 const RELEASE = "0002-release.sql";
+const VOICE = "0003-voice-permissions.sql";
 const FILES = new Map(
-  [BASE, RELEASE].map((id) => [id, readFileSync(path.join(MIGRATIONS, id), "utf8")]),
+  [BASE, RELEASE, VOICE].map((id) => [id, readFileSync(path.join(MIGRATIONS, id), "utf8")]),
 );
 const sum = (id: string) => migrationChecksum(FILES.get(id)!);
+/** The core files after the consolidation, ledgered at this build's checksums. */
+const laterRows = (): LedgerRow[] => [{ id: VOICE, checksum: sum(VOICE) }];
 const FOLDS = CONSOLIDATED_CORE_MIGRATIONS[RELEASE]!.folds;
 const foldRows = (): LedgerRow[] => FOLDS.map((fold) => ({ id: fold.id, checksum: fold.checksum }));
 
@@ -475,23 +478,28 @@ describe("evaluateLedger", () => {
     const rows: LedgerRow[] = [
       { id: BASE, checksum: sum(BASE) },
       { id: RELEASE, checksum: sum(RELEASE) },
-      { id: "0003-from-a-newer-build.sql", checksum: "f".repeat(64) },
+      ...laterRows(),
+      { id: "9999-from-a-newer-build.sql", checksum: "f".repeat(64) },
       { id: "locales/0000-email-templates-en.sql", checksum: null },
     ];
     expect(evaluateLedger(rows, FILES)).toEqual({ status: "ok", reasons: [], warnings: [] });
   });
 
   it("is behind, naming the id, when a required migration is missing", () => {
-    expect(evaluateLedger([{ id: BASE, checksum: sum(BASE) }], FILES)).toEqual({
+    expect(evaluateLedger([{ id: BASE, checksum: sum(BASE) }, ...laterRows()], FILES)).toEqual({
       status: "behind",
       reasons: [`the ledger lacks ${RELEASE}`],
       warnings: [],
     });
-    expect(evaluateLedger([], FILES).reasons).toEqual([`the ledger lacks ${BASE}, ${RELEASE}`]);
+    expect(evaluateLedger([], FILES).reasons).toEqual([
+      `the ledger lacks ${BASE}, ${RELEASE}, ${VOICE}`,
+    ]);
   });
 
   it("counts a consolidated id as present when every fold is ledgered at its pin (MIG)", () => {
-    expect(evaluateLedger([{ id: BASE, checksum: sum(BASE) }, ...foldRows()], FILES)).toEqual({
+    expect(
+      evaluateLedger([{ id: BASE, checksum: sum(BASE) }, ...foldRows(), ...laterRows()], FILES),
+    ).toEqual({
       status: "ok",
       reasons: [],
       warnings: [],
@@ -499,7 +507,9 @@ describe("evaluateLedger", () => {
     // Only some folds: behind on the consolidated id, and nothing compared.
     const partial = foldRows().slice(1);
     partial[0] = { ...partial[0]!, checksum: "0".repeat(64) };
-    expect(evaluateLedger([{ id: BASE, checksum: sum(BASE) }, ...partial], FILES)).toMatchObject({
+    expect(
+      evaluateLedger([{ id: BASE, checksum: sum(BASE) }, ...partial, ...laterRows()], FILES),
+    ).toMatchObject({
       status: "behind",
       reasons: [`the ledger lacks ${RELEASE}`],
     });
@@ -507,10 +517,7 @@ describe("evaluateLedger", () => {
 
   it("passes a row ledgered before review #86 (no checksum), with a warning", () => {
     const nullRelease = evaluateLedger(
-      [
-        { id: BASE, checksum: sum(BASE) },
-        { id: RELEASE, checksum: null },
-      ],
+      [{ id: BASE, checksum: sum(BASE) }, { id: RELEASE, checksum: null }, ...laterRows()],
       FILES,
     );
     expect(nullRelease.status).toBe("ok");
@@ -519,7 +526,10 @@ describe("evaluateLedger", () => {
     ]);
     const folds = foldRows();
     folds[2] = { ...folds[2]!, checksum: null };
-    const nullFold = evaluateLedger([{ id: BASE, checksum: sum(BASE) }, ...folds], FILES);
+    const nullFold = evaluateLedger(
+      [{ id: BASE, checksum: sum(BASE) }, ...folds, ...laterRows()],
+      FILES,
+    );
     expect(nullFold.status).toBe("ok");
     expect(nullFold.warnings).toEqual([
       `${FOLDS[2]!.id} has no ledgered checksum (ledgered before review #86), so it was not compared with its section of ${RELEASE}`,
@@ -544,8 +554,13 @@ describe("evaluateLedger", () => {
     const rows = [
       { id: BASE, checksum: sum(BASE) },
       { id: RELEASE, checksum: "b".repeat(64) },
+      ...laterRows(),
     ];
-    expect(evaluateLedger(rows, new Map([[BASE, FILES.get(BASE)!]]))).toEqual({
+    const files = new Map([
+      [BASE, FILES.get(BASE)!],
+      [VOICE, FILES.get(VOICE)!],
+    ]);
+    expect(evaluateLedger(rows, files)).toEqual({
       status: "ok",
       reasons: [],
       warnings: [`${RELEASE} is ledgered, but this build has no file for it to compare`],

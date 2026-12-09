@@ -837,7 +837,35 @@
         "description": "A eliminação remove a permissão do catálogo. Não pode estar referenciada por qualquer função.",
         "confirm": "Eliminar permissão"
       },
-      "deleteError": "Não foi possível eliminar a permissão."
+      "deleteError": "Não foi possível eliminar a permissão.",
+      "catalog": {
+        "voice": {
+          "calls": {
+            "read": "Ler chamadas, transcrições, gravações, mensagens e compromissos. Com voice.agents.manage, também excluir chamadas e compromissos definitivamente",
+            "manage": "Tratar chamadas: lê-las, atualizar mensagens, criar e alterar compromissos, arquivar chamadas. Ativar uma chamada de lembrete também exige voice.outbound.manage"
+          },
+          "agents": {
+            "manage": "Configurar agentes, seus dados e saudações. Também exige voice.billing.manage para comprar ou liberar números, voice.outbound.manage para ajustes do Voice e voice.calls.read para excluir chamadas"
+          },
+          "knowledge": {
+            "manage": "Enviar, ler, reprocessar e excluir documentos de conhecimento, e pesquisar neles"
+          },
+          "outbound": {
+            "manage": "Chamadas de saída: contatos, consentimentos, lista de não ligar, tarefas e campanhas. Alterar os ajustes do Voice também exige voice.agents.manage, e um lembrete voice.calls.manage"
+          },
+          "credentials": {
+            "manage": "Gerenciar as chaves de fornecedor da própria organização e seus webhooks, e ler seu registro de auditoria"
+          },
+          "billing": {
+            "read": "Ver planos, a conta de cobrança, o uso, as faturas e o histórico de cobrança",
+            "manage": "Comprar, alterar ou cancelar um plano, definir o limite de excedente e abrir o portal de cobrança. Comprar números também exige voice.agents.manage; mudanças de cobrança do operador, voice.ops.manage"
+          },
+          "ops": {
+            "read": "Operador, somente na organização DevResponse: ler todas as organizações e os fornecedores, tarefas e a saúde da plataforma; agir como uma organização somente leitura",
+            "manage": "Operador, somente na organização DevResponse: gerenciar organizações, fornecedores, simulações e tarefas, e agir como uma organização. Mudanças de cobrança também exigem voice.billing.manage"
+          }
+        }
+      }
     },
     "orgs": {
       "title": "Organizações",

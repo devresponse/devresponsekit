@@ -458,6 +458,19 @@ const serverEnvSchema = z
     /** Access-token lifetime in seconds (≤ 1 hour). */
     API_JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().max(3600).default(900),
     /* ----------------------------------------------------------------- */
+    /*  DevResponse Voice (ADR-0003, docs/contracts/voice/kit-token.json) */
+    /* ----------------------------------------------------------------- */
+    /**
+     * The kit ID of the operator's own organization (DevResponse's), the one
+     * organization where the Voice operator keys (`voice.ops.read`,
+     * `voice.ops.manage`) may be held and minted. Voice is configured with the
+     * same value as its own `VOICE_OPERATOR_ORG_ID`. Unset: no role may carry
+     * the keys and no token carries them. Never inferred from the data (the
+     * platform organization or the default one), because Voice refuses every
+     * token that carries an operator key for any other organization.
+     */
+    VOICE_OPERATOR_ORG_ID: optionalNonEmpty().pipe(z.uuid().optional()),
+    /* ----------------------------------------------------------------- */
     /*  MCP agent gateway (design docs/design-mcp-agent-gateway.md)      */
     /* ----------------------------------------------------------------- */
     /**

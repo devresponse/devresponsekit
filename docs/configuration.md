@@ -376,6 +376,14 @@ Both paths resolve to the **same authority model**: a credential's effective acc
 
 For the request/response shapes and the scope catalog see [api.md](./api.md); for the full credential design (minting, `jti` revocation, key rotation) see [design-api-keys-and-tokens.md](./design-api-keys-and-tokens.md).
 
+### DevResponse Voice
+
+The kit issues the tokens and answers the lookups DevResponse Voice uses (ADR-0003 in [architecture.md](./architecture.md#adr-0003--devresponse-voice-permissions-and-tokens); the contract is [contracts/voice](./contracts/voice/README.md)).
+
+| Variable | Controls |
+| --- | --- |
+| `VOICE_OPERATOR_ORG_ID` | The kit ID (a UUID) of the operator's own organization, DevResponse's: the only organization where a role may carry the Voice operator keys `voice.ops.read` and `voice.ops.manage`. Set Voice's own `VOICE_OPERATOR_ORG_ID` to the same value. Unset: no role can be given either key. Never inferred from the platform or default organization. |
+
 ### AI agent gateway (MCP)
 
 | Variable | Controls |

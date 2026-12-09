@@ -116,7 +116,9 @@ describe("GET /api/health/ready (readiness)", () => {
 
   it("is ready on a ledger migrated before the consolidation: 0001…0008, no 0002-release.sql (MIG)", async () => {
     const legacy = CONSOLIDATED_CORE_MIGRATIONS["0002-release.sql"]!.folds.map((fold) => fold.id);
-    query.mockResolvedValue(ledgerRows(["0001-initial-schema.sql", ...legacy]));
+    // Plus every core file after the consolidation, which this case is not about.
+    const later = REQUIRED_CORE_MIGRATIONS.filter((id) => id > "0002-release.sql");
+    query.mockResolvedValue(ledgerRows(["0001-initial-schema.sql", ...legacy, ...later]));
     const res = await readiness.GET();
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual({ status: "ready" });
@@ -125,7 +127,10 @@ describe("GET /api/health/ready (readiness)", () => {
 
   it("is behind on a ledger holding only SOME of the folded ids, and logs 0002-release.sql as missing (MIG)", async () => {
     const legacy = CONSOLIDATED_CORE_MIGRATIONS["0002-release.sql"]!.folds.map((fold) => fold.id);
-    query.mockResolvedValue(ledgerRows(["0001-initial-schema.sql", ...legacy.slice(0, 6)]));
+    const later = REQUIRED_CORE_MIGRATIONS.filter((id) => id > "0002-release.sql");
+    query.mockResolvedValue(
+      ledgerRows(["0001-initial-schema.sql", ...legacy.slice(0, 6), ...later]),
+    );
     const res = await readiness.GET();
     expect(res.status).toBe(503);
     await expect(res.json()).resolves.toEqual({ status: "unavailable", reason: "schema_behind" });

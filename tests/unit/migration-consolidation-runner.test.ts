@@ -35,11 +35,20 @@ const BASELINE_SQL = readFileSync(path.join(DIR, "0001-initial-schema.sql"), "ut
 const FOLDS = CONSOLIDATED_CORE_MIGRATIONS[RELEASE]!.folds;
 const LEDGER_INSERT = "insert into app_schema_migrations (id, checksum) values ($1, $2)";
 
-/** Ledger rows for 0001 and every locale file, under their real checksums (no backfill). */
+/**
+ * Ledger rows for 0001, every core file numbered after the consolidation
+ * (`0003-…` on, which this suite takes as already applied: it is about 0002),
+ * and every locale file, under their real checksums (no backfill).
+ */
 function currentRows(): Array<[string, string | null]> {
   const locales = readdirSync(path.join(DIR, "locales")).filter((f) => f.endsWith(".sql"));
+  const later = readdirSync(DIR).filter((f) => /^\d{4}-.*\.sql$/.test(f) && f > RELEASE);
   return [
     ["0001-initial-schema.sql", migrationChecksum(BASELINE_SQL)],
+    ...later.map((file): [string, string] => [
+      file,
+      migrationChecksum(readFileSync(path.join(DIR, file), "utf8")),
+    ]),
     ...locales.map((file): [string, string] => [
       `locales/${file}`,
       migrationChecksum(readFileSync(path.join(DIR, "locales", file), "utf8")),

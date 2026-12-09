@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NextRequest } from "next/server";
 import type * as AuthStatusModule from "@/lib/auth-status";
+import type * as EnvModule from "@/lib/env";
 import type * as PermsRoute from "@/app/api/administrator/roles/[id]/permissions/route";
 import type * as MembersRoute from "@/app/api/administrator/roles/[id]/members/route";
 import type * as DuplicateRoute from "@/app/api/administrator/roles/[id]/duplicate/route";
@@ -742,5 +743,102 @@ describe("roles/[id]/duplicate — org scoping", () => {
     state.role = { ...state.role!, organization_id: null };
     accessGetter.mockResolvedValue(superadmin(["admin.roles.create"]));
     expect((await duplicatePOST(req("duplicate", { method: "POST" }), ctx)).status).toBe(201);
+  });
+});
+
+const voiceEnv = vi.hoisted(() => ({ operatorOrgId: undefined as string | undefined }));
+vi.mock("@/lib/env", async () => {
+  const actual = await vi.importActual<typeof EnvModule>("@/lib/env");
+  return {
+    ...actual,
+    getServerEnv: () => ({
+      ...actual.getServerEnv(),
+      VOICE_OPERATOR_ORG_ID: voiceEnv.operatorOrgId,
+    }),
+  };
+});
+
+describe("ADR-0003: where a Voice operator key may be attached", () => {
+  const OPERATOR_ORG = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  const attach = (key: string) =>
+    permsPOST(req("permissions", { method: "POST", body: { ids: [key] } }), ctx);
+  const patchAdd = (key: string) =>
+    permsPATCH(req("permissions", { method: "PATCH", body: { add: [key], remove: [] } }), ctx);
+
+  beforeEach(() => {
+    voiceEnv.operatorOrgId = OPERATOR_ORG;
+    state.catalogPerms = [{ id: "p-ops", key: "voice.ops.manage" }];
+    state.insertReturning = [{ permission_id: "p-ops" }];
+  });
+  afterEach(() => {
+    voiceEnv.operatorOrgId = undefined;
+  });
+
+  function expectPlacementRefused(problem: string, organizationId: string | null): void {
+    expect(state.writes).toEqual([]);
+    expect(auditMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: "admin.permission.conferral_denied",
+        outcome: "denied",
+        organizationId,
+        reason: "voice_operator_key_placement",
+        metadata: expect.objectContaining({ action: "role_permissions_add", problem }),
+      }),
+    );
+  }
+
+  it("a SUPERADMIN attaches one to a role of the operator organization", async () => {
+    state.role = { ...state.role!, organization_id: OPERATOR_ORG };
+    accessGetter.mockResolvedValue(superadmin(["admin.roles.update"]));
+    expect((await attach("voice.ops.manage")).status).toBe(200);
+    expect(state.writes).toEqual(["insert"]);
+  });
+
+  it("refuses a SUPERADMIN on a role of a customer organization (POST and PATCH)", async () => {
+    accessGetter.mockResolvedValue(superadmin(["admin.roles.update"]));
+    const res = await attach("voice.ops.manage");
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ reason: "voice_operator_key_outside_operator_org" });
+    expectPlacementRefused("voice_operator_key_outside_operator_org", ORG_A);
+    auditMock.mockReset();
+    expect((await patchAdd("voice.ops.read")).status).toBe(403);
+    expectPlacementRefused("voice_operator_key_outside_operator_org", ORG_A);
+  });
+
+  it("refuses a SUPERADMIN on a global role", async () => {
+    state.role = { ...state.role!, organization_id: null };
+    accessGetter.mockResolvedValue(superadmin(["admin.roles.update"]));
+    expect((await attach("voice.ops.read")).status).toBe(403);
+    expectPlacementRefused("voice_operator_key_outside_operator_org", null);
+  });
+
+  it("refuses everyone while VOICE_OPERATOR_ORG_ID is unset", async () => {
+    voiceEnv.operatorOrgId = undefined;
+    state.role = { ...state.role!, organization_id: OPERATOR_ORG };
+    accessGetter.mockResolvedValue(superadmin(["admin.roles.update"]));
+    expect((await attach("voice.ops.manage")).status).toBe(403);
+    expectPlacementRefused("voice_operator_org_not_configured", OPERATOR_ORG);
+  });
+
+  it("refuses an org admin of the operator organization who holds the key (AUTHZ-3)", async () => {
+    state.role = { ...state.role!, organization_id: OPERATOR_ORG };
+    accessGetter.mockResolvedValue({
+      ...orgAdmin(["admin.roles.update", "voice.ops.manage"]),
+      organizationId: OPERATOR_ORG,
+    });
+    expect((await attach("voice.ops.manage")).status).toBe(403);
+    expect(auditMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reason: "unheld_permissions",
+        metadata: expect.objectContaining({ unheldPermissions: ["voice.ops.manage"] }),
+      }),
+    );
+  });
+
+  it("leaves the other eight Voice keys to the usual rule", async () => {
+    state.catalogPerms = [{ id: "p-calls", key: "voice.calls.read" }];
+    state.insertReturning = [{ permission_id: "p-calls" }];
+    accessGetter.mockResolvedValue(orgAdmin(["admin.roles.update", "voice.calls.read"]));
+    expect((await attach("voice.calls.read")).status).toBe(200);
   });
 });

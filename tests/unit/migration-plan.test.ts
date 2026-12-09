@@ -112,6 +112,8 @@ describe("planMigrations", () => {
 
 const BASELINE = "0001-initial-schema.sql";
 const RELEASE = "0002-release.sql";
+/** ADR-0003: the Voice permissions, the first core file after the consolidation. */
+const VOICE = "0003-voice-permissions.sql";
 const FOLDS = CONSOLIDATED_CORE_MIGRATIONS[RELEASE]!.folds;
 const LEGACY_IDS = FOLDS.map((fold) => fold.id);
 const EN_BASE = "locales/0000-email-templates-en.sql";
@@ -139,7 +141,7 @@ describe("REQUIRED_CORE_MIGRATIONS (readiness gate, review #43 landing gate)", (
   });
 
   it("is the frozen baseline and the consolidated release (MIG), never a Better-Auth file", () => {
-    expect([...REQUIRED_CORE_MIGRATIONS]).toEqual([BASELINE, RELEASE]);
+    expect([...REQUIRED_CORE_MIGRATIONS]).toEqual([BASELINE, RELEASE, VOICE]);
     expect(REQUIRED_CORE_MIGRATIONS.some((id) => id.startsWith("better-auth"))).toBe(false);
   });
 });
@@ -281,7 +283,7 @@ describe("planConsolidatedMigrations (MIG)", () => {
 
 describe("CORE_MIGRATION_LEDGER_IDS (what readiness asks the ledger for, MIG)", () => {
   it("is the required ids followed by every id the release folds", () => {
-    expect([...CORE_MIGRATION_LEDGER_IDS]).toEqual([BASELINE, RELEASE, ...LEGACY_IDS]);
+    expect([...CORE_MIGRATION_LEDGER_IDS]).toEqual([BASELINE, RELEASE, VOICE, ...LEGACY_IDS]);
   });
 });
 
@@ -292,16 +294,17 @@ describe("missingCoreMigrations", () => {
   });
 
   it("is empty for a database migrated before the consolidation: 0001…0008, no 0002-release.sql (MIG)", () => {
-    expect(missingCoreMigrations(legacyLedger().keys())).toEqual([]);
+    expect(missingCoreMigrations([...legacyLedger().keys(), VOICE])).toEqual([]);
   });
 
   it("names the consolidated id when only some of its folded ids are ledgered (MIG)", () => {
-    expect(missingCoreMigrations([BASELINE, ...LEGACY_IDS.slice(0, 4)])).toEqual([RELEASE]);
+    expect(missingCoreMigrations([BASELINE, VOICE, ...LEGACY_IDS.slice(0, 4)])).toEqual([RELEASE]);
   });
 
   it("returns the absent ids in apply order", () => {
-    expect(missingCoreMigrations([RELEASE])).toEqual([BASELINE]);
-    expect(missingCoreMigrations([BASELINE])).toEqual([RELEASE]);
+    expect(missingCoreMigrations([RELEASE, VOICE])).toEqual([BASELINE]);
+    expect(missingCoreMigrations([BASELINE, VOICE])).toEqual([RELEASE]);
+    expect(missingCoreMigrations([BASELINE, RELEASE])).toEqual([VOICE]);
   });
 
   it("reports everything missing for an empty ledger (never-migrated database)", () => {
@@ -311,7 +314,7 @@ describe("missingCoreMigrations", () => {
   it("counts the release present exactly when it or every id it folds is ledgered (property)", () => {
     fc.assert(
       fc.property(fc.subarray(LEGACY_IDS), fc.boolean(), (present, releaseLedgered) => {
-        const ledger = [BASELINE, ...present, ...(releaseLedgered ? [RELEASE] : [])];
+        const ledger = [BASELINE, VOICE, ...present, ...(releaseLedgered ? [RELEASE] : [])];
         const ready = releaseLedgered || present.length === LEGACY_IDS.length;
         expect(missingCoreMigrations(ledger)).toEqual(ready ? [] : [RELEASE]);
         // Readiness asks the ledger for every id this verdict can depend on.

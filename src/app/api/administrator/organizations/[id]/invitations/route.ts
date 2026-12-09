@@ -26,7 +26,8 @@ import { DEFAULT_ADMIN_MUTATION_LIMIT } from "@/lib/http/rate-limit.server";
 import { enforceSharedRateLimit } from "@/lib/http/rate-limit-shared.server";
 import { ADMIN_MAIL_EVENTS, enforceOrgAdminMailBudget } from "@/lib/admin/admin-mail-budget.server";
 import { adminMailLocale } from "@/lib/admin/admin-mail-locale.server";
-import { refuseUnconferrable } from "@/lib/admin/refusals.server";
+import { refuseOperatorKeyPlacement, refuseUnconferrable } from "@/lib/admin/refusals.server";
+import { rolesCarryingOperatorKeys } from "@/lib/voice/operator-keys.server";
 import type { SendAppEmailResult } from "@/lib/email/send.server";
 import { createInvitation, sendInvitationEmail } from "@/lib/invitations.server";
 import { createInvitationSchema } from "@/lib/validation/invitations";
@@ -228,6 +229,16 @@ export const POST = withAdminRoute(async function POST(
           metadata: { roleId: role.id },
         });
       }
+    }
+    // ADR-0003: a role carrying a Voice operator key goes to a named person by
+    // a super admin's own assignment, never to whoever accepts an invitation.
+    if ((await rolesCarryingOperatorKeys([role.id])).length > 0) {
+      return refuseOperatorKeyPlacement(guard, request, {
+        action: "invitation_create",
+        organizationId: org.id,
+        problem: "voice_operator_role_in_invitation",
+        metadata: { roleId: role.id },
+      });
     }
   }
 

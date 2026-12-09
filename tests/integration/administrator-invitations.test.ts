@@ -909,3 +909,37 @@ describe("F-102: the invitation is written in the invitee's language", () => {
     expect(sendInvitationEmailMock).not.toHaveBeenCalled();
   });
 });
+
+describe("ADR-0003: no invitation carries a Voice operator role", () => {
+  it("403 even for a SUPERADMIN cookie session, audited with the rule broken", async () => {
+    accessGetter.mockResolvedValue(OK_ACCESS(["admin.orgs.manage"]));
+    selectFirst
+      .mockResolvedValueOnce(ORG_ROW) // org load
+      .mockResolvedValueOnce({ id: ROLE_ID }) // role belongs to this org
+      .mockResolvedValueOnce(undefined); // no active member
+    executeMock.mockResolvedValue([{ key: "voice.ops.read", role_id: ROLE_ID }]);
+    const res = await createPOST(
+      jsonReq(BASE, { email: "ada@example.com", roleId: ROLE_ID }),
+      listCtx(),
+    );
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({
+      error: "forbidden",
+      reason: "voice_operator_role_in_invitation",
+    });
+    expect(createInvitationMock).not.toHaveBeenCalled();
+    expect(auditMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: "admin.permission.conferral_denied",
+        outcome: "denied",
+        organizationId: ORG_ID,
+        reason: "voice_operator_key_placement",
+        metadata: {
+          action: "invitation_create",
+          roleId: ROLE_ID,
+          problem: "voice_operator_role_in_invitation",
+        },
+      }),
+    );
+  });
+});

@@ -2,6 +2,7 @@ import "dotenv/config";
 import { createAppPool, ensureSchema } from "@/db/schema-config";
 import { setSignupProvisioningSuppressed } from "@/lib/auth-signup-provisioning";
 import { ADMIN_PERMISSION_CATALOG } from "@/lib/admin/permissions";
+import { VOICE_PERMISSION_CATALOG } from "@/lib/voice/permissions";
 import { seedPlatformSignupPolicy } from "@/db/seeds/platform-signup-policy";
 import { seedDefaultAdminUser } from "@/db/seeds/default-admin";
 import {
@@ -83,7 +84,7 @@ async function main() {
     // (the neutral catalog module — the `.server` module is `server-only` and
     // cannot be imported by this tsx script) so the seed cannot drift from the
     // runtime check. Idempotent — `on conflict (key) do nothing`.
-    for (const { key, description } of ADMIN_PERMISSION_CATALOG) {
+    for (const { key, description } of [...ADMIN_PERMISSION_CATALOG, ...VOICE_PERMISSION_CATALOG]) {
       await client.query(
         `insert into app_permissions (key, description) values ($1, $2)
          on conflict (key) do nothing`,

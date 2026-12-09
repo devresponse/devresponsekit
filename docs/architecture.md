@@ -267,7 +267,7 @@ A credential's authority is the **intersection of its scopes and its owner's per
 
 ### Access-control design decisions
 
-Two load-bearing decisions are referenced throughout the code as **ADR-0001** (three-tier access control) and **ADR-0002** (organization groups). This section is their canonical home — the standalone ADR files have been retired into it.
+Two load-bearing decisions are referenced throughout the code as **ADR-0001** (three-tier access control) and **ADR-0002** (organization groups). This section is their canonical home — the standalone ADR files have been retired into it. **ADR-0003** records how the kit serves DevResponse Voice.
 
 #### ADR-0001 — three tiers, one boundary module
 
@@ -307,6 +307,24 @@ The org filter on **both** branches is what keeps groups inside the ADR-0001 bou
 - **Privilege-escalation guard.** A group may bundle only roles its own org owns, and bundling a `superuser`-granting role is SUPERADMIN-only — identical to direct role assignment, so a group can never be a backdoor to broader authority than its manager holds.
 
 (Rejected alternatives: _roles-as-groups_ can't answer "who is in Marketing?" or re-point a cohort; _groups-grant-permissions-directly_ would duplicate the role→permission machinery and add a second authority primitive to secure; _nested groups_ are deferred — they'd need cycle detection.)
+
+#### ADR-0003 — DevResponse Voice permissions and tokens
+
+DevResponse Voice is a separate product with its own API and database. It trusts the kit for people, organizations and roles: the kit holds the `voice.*` permissions, mints short-lived Voice tokens carrying them, and answers Voice's lookups. The contract is Voice's token spec, of which the kit keeps a byte-for-byte copy in [contracts/voice](./contracts/voice/README.md) and tests itself against. This record keeps the decisions the spec left to the kit, each taken in its most conservative reading.
+
+**Permissions.**
+
+- The ten `voice.*` keys are ordinary `app_permissions` rows (migration `0003`), held through roles and groups like any other key, in the spec's order and with its English descriptions (`src/lib/voice/permissions.ts`).
+- They are **not** in `ADMIN_PERMISSION_CATALOG`. That list gates the administrator console and is the Platform Administrator role's automatic grant, so a key in it would make someone who may only read calls an org admin of the kit, and would hand the operator keys to every Platform Administrator. The keys are added instead to `SUPERUSER_PERMISSIONS` (a super admin holds every key, as ADR-0001 has it), to `API_SCOPE_CATALOG` (so an API key or OAuth client can be limited to some of them), and, the eight member keys only, to the Platform Administrator role's seed.
+- Translations: the catalog stores English only. The kit's own message files carry the ten descriptions in all eight languages (`administrator.permissions.catalog` in `src/messages/*.json`), and the catalog screen shows a translated description where one exists and the stored one otherwise. Each translation stays within the spec's 200 characters and names the same other keys as the English line.
+
+**The operator keys** (`voice.ops.read`, `voice.ops.manage`; spec rule 5). They open Voice's `/v1/ops`, which reaches every customer, so:
+
+- Only a super admin at a browser confers them. `conferrablePermissions` leaves them out for everyone else, so the AUTHZ-3 guard on every grant route refuses an org admin or a bearer credential, even one that holds them, and also refuses such a caller removing them.
+- They go only on a role of the operator organization, named by `VOICE_OPERATOR_ORG_ID` and never inferred, and never on a global role. With the setting unset, no role can carry them.
+- One person at a time: a role carrying either key is never bundled into a group, never offered by an invitation (refused when the invitation is sent and again when it is accepted), and a key is never attached to a role a group already bundles.
+- No seed gives them to any role.
+- Every refusal writes an `admin.permission.conferral_denied` row with reason `voice_operator_key_placement` and the rule broken in `metadata.problem`, and the 403 body names it in `reason` (`src/lib/voice/operator-keys.server.ts`).
 
 ## 5. Data model
 

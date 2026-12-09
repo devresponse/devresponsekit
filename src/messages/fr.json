@@ -837,7 +837,35 @@
         "description": "La suppression retire la permission du catalogue. Elle ne doit être référencée par aucun rôle.",
         "confirm": "Supprimer la permission"
       },
-      "deleteError": "Impossible de supprimer la permission."
+      "deleteError": "Impossible de supprimer la permission.",
+      "catalog": {
+        "voice": {
+          "calls": {
+            "read": "Lire les appels, transcriptions, enregistrements, messages et rendez-vous. Avec voice.agents.manage, supprimer aussi définitivement des appels et des rendez-vous",
+            "manage": "Traiter les appels : les lire, mettre à jour les messages, créer et modifier des rendez-vous, archiver des appels. Activer un appel de rappel exige aussi voice.outbound.manage"
+          },
+          "agents": {
+            "manage": "Configurer les agents, leurs informations et accueils. Exige aussi voice.billing.manage pour les numéros, voice.outbound.manage pour les réglages Voice et voice.calls.read pour supprimer des appels"
+          },
+          "knowledge": {
+            "manage": "Téléverser, lire, retraiter et supprimer des documents de connaissances, et y effectuer des recherches"
+          },
+          "outbound": {
+            "manage": "Gérer les appels sortants : contacts, consentements, liste d'exclusion, tâches et campagnes. Modifier les réglages Voice exige aussi voice.agents.manage, et un appel de rappel voice.calls.manage"
+          },
+          "credentials": {
+            "manage": "Gérer les clés de fournisseur propres à l'organisation et ses webhooks, et lire son journal d'audit"
+          },
+          "billing": {
+            "read": "Voir les forfaits, le compte de facturation, l'utilisation, les factures et l'historique de facturation",
+            "manage": "Acheter, modifier ou résilier un forfait, fixer le plafond de dépassement, ouvrir le portail de facturation. Les numéros exigent aussi voice.agents.manage ; la facturation opérateur, voice.ops.manage"
+          },
+          "ops": {
+            "read": "Opérateur, dans l'organisation DevResponse uniquement : lire toutes les organisations ainsi que les fournisseurs, tâches et l'état de la plateforme ; agir pour une organisation en lecture seule",
+            "manage": "Opérateur, dans l'organisation DevResponse uniquement : gérer les organisations, fournisseurs, exercices et tâches, et agir pour une organisation. La facturation exige aussi voice.billing.manage"
+          }
+        }
+      }
     },
     "orgs": {
       "title": "Organisations",

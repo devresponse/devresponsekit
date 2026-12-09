@@ -152,6 +152,12 @@ function makeChain(opts: {
   return chain;
 }
 
+// ADR-0003's operator-role check reads role permissions this stub does not
+// serve; tests/unit/invitations-operator-role.test.ts covers it.
+vi.mock("@/lib/voice/operator-keys.server", () => ({
+  rolesCarryingOperatorKeys: async () => [],
+}));
+
 vi.mock("@/db/database", () => {
   // The pool and a transaction share one stub; the transaction handle only
   // tags its locks and writes (F-95), and itself, so a test can tell where

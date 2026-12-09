@@ -232,3 +232,40 @@ export async function refuseWithoutCrossOrgReach(
   });
   return forbidden(guard, request);
 }
+
+/**
+ * ADR-0003: a Voice operator key (`voice.ops.read`, `voice.ops.manage`) would
+ * have landed somewhere the rule forbids, whoever asked: on a role outside the
+ * operator organization or one a group bundles, or through a group or an
+ * invitation. Audited under the conferral event, with the rule broken as
+ * `metadata.reason`, and answered with the usual 403 `forbidden`, whose body
+ * also carries `reason` so a super admin sees why.
+ */
+export const VOICE_OPERATOR_KEY_REASON = "voice_operator_key_placement";
+
+export async function refuseOperatorKeyPlacement(
+  guard: RefusingGuard,
+  request: { headers: Headers },
+  refusal: {
+    action: string;
+    organizationId: string | null;
+    /** An `OperatorKeyPlacementProblem` (`src/lib/voice/operator-keys.server.ts`). */
+    problem: string;
+    metadata?: Record<string, unknown>;
+  },
+): Promise<NextResponse> {
+  await auditEvent({
+    eventType: CONFERRAL_DENIED_EVENT,
+    outcome: "denied",
+    actorBetterAuthUserId: guard.betterAuthUserId,
+    organizationId: refusal.organizationId,
+    reason: VOICE_OPERATOR_KEY_REASON,
+    request,
+    requestId: guard.requestId ?? null,
+    metadata: { action: refusal.action, ...refusal.metadata, problem: refusal.problem },
+  });
+  return adminErrorResponse("forbidden", 403, request, {
+    requestId: guard.requestId,
+    extra: { reason: refusal.problem },
+  });
+}

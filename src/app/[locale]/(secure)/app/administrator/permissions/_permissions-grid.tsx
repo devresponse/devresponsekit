@@ -41,6 +41,9 @@ export function AdministratorPermissionsGrid({
 }) {
   const t = useTranslations("administrator.permissions");
   const tErr = useTranslations("administrator.errors");
+  // ADR-0003: a catalog key the kit ships a translation for (the ten `voice.*`
+  // keys) shows it; every other row shows its stored English description.
+  const tCatalog = useTranslations("administrator.permissions.catalog");
   const dialogs = useDialogs();
 
   const [sheet, setSheet] = useState<SheetMode>({ kind: "closed" });
@@ -85,7 +88,10 @@ export function AdministratorPermissionsGrid({
         id: "description",
         accessorKey: "description",
         header: () => t("columns.description"),
-        cell: ({ row }) => row.original.description ?? "—",
+        cell: ({ row }) =>
+          tCatalog.has(row.original.key)
+            ? tCatalog(row.original.key)
+            : (row.original.description ?? "—"),
       },
       {
         id: "used_by_role_count",
@@ -133,7 +139,7 @@ export function AdministratorPermissionsGrid({
           ]
         : []),
     ],
-    [t, canManage, onDelete],
+    [t, tCatalog, canManage, onDelete],
   );
 
   const closeSheet = () => setSheet({ kind: "closed" });

@@ -4,6 +4,7 @@ import { assertDevSeedTarget } from "@/db/guards";
 import { createAppPool, ensureSchema } from "@/db/schema-config";
 import { setSignupProvisioningSuppressed } from "@/lib/auth-signup-provisioning";
 import { ADMIN_PERMISSION_CATALOG, ANY_ADMIN_PERMISSION } from "@/lib/admin/permissions";
+import { VOICE_MEMBER_PERMISSION_KEYS, VOICE_PERMISSION_CATALOG } from "@/lib/voice/permissions";
 
 /**
  * `dev_init` — OPTIONAL development / testing seed.
@@ -262,7 +263,8 @@ const ROLE_DEFS: ReadonlyArray<{ key: string; name: string; permissions: readonl
   {
     key: "admin.platform",
     name: "Platform Administrator",
-    permissions: ["shell.view", ...ANY_ADMIN_PERMISSION],
+    // ADR-0003: never the two Voice operator keys.
+    permissions: ["shell.view", ...ANY_ADMIN_PERMISSION, ...VOICE_MEMBER_PERMISSION_KEYS],
   },
   {
     key: "superuser",
@@ -295,6 +297,7 @@ async function ensurePermissions(pool: Pool): Promise<void> {
   const all = [
     ...BASE_PERMISSIONS.map(([key, description]) => ({ key, description })),
     ...ADMIN_PERMISSION_CATALOG,
+    ...VOICE_PERMISSION_CATALOG,
   ];
   for (const { key, description } of all) {
     await pool.query(

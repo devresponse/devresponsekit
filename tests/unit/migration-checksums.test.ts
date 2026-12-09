@@ -38,6 +38,10 @@ const MIGRATIONS_DIR = path.resolve(__dirname, "../../src/db/migrations");
 const FROZEN: ReadonlyArray<[id: string, sha256: string]> = [
   ["0001-initial-schema.sql", "ced296b180c9b94e0e62e00929c3d43147ac8e7e8e20b2642c586ed0b112111b"],
   ["0002-release.sql", "0bf69a18f0c06e2ce3135e2cbab9819b08a58c72be53b8a1c0b60f9dd65ad05b"],
+  [
+    "0003-voice-permissions.sql",
+    "80a69587668c242e3ac55f0037838849873c0a67498a04dd64efd3a47add2de5",
+  ],
 ];
 
 describe("normalizeMigrationSql", () => {

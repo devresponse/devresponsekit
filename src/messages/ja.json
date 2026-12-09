@@ -837,7 +837,35 @@
         "description": "削除すると、その権限がカタログから削除されます。どのロールからも参照されていない必要があります。",
         "confirm": "権限を削除"
       },
-      "deleteError": "権限を削除できませんでした。"
+      "deleteError": "権限を削除できませんでした。",
+      "catalog": {
+        "voice": {
+          "calls": {
+            "read": "通話、文字起こし、録音、メッセージ、予約を閲覧します。voice.agents.manage と併せると、通話と予約の完全削除もできます",
+            "manage": "通話を処理します：閲覧、メッセージの更新、予約の作成と変更、通話のアーカイブ。リマインダー通話を有効にするには voice.outbound.manage も必要です"
+          },
+          "agents": {
+            "manage": "エージェント、その情報と挨拶を設定します。番号の購入・解約には voice.billing.manage、Voice 設定の変更には voice.outbound.manage、通話記録の削除には voice.calls.read も必要です"
+          },
+          "knowledge": {
+            "manage": "ナレッジ文書のアップロード、閲覧、再処理、削除、および検索を行います"
+          },
+          "outbound": {
+            "manage": "発信業務を行います：連絡先、同意、発信禁止リスト、通話タスク、キャンペーン。Voice 設定の変更には voice.agents.manage、リマインダー通話には voice.calls.manage も必要です"
+          },
+          "credentials": {
+            "manage": "組織独自のベンダーキーと Webhook を管理し、監査ログを閲覧します"
+          },
+          "billing": {
+            "read": "プラン、請求アカウント、利用状況、請求書、請求履歴を表示します",
+            "manage": "プランの購入・変更・解約、超過上限の設定、請求ポータルの利用を行います。番号の購入には voice.agents.manage、運用者による請求変更には voice.ops.manage も必要です"
+          },
+          "ops": {
+            "read": "運用者（DevResponse 組織内のみ）：すべての組織と、プラットフォームのベンダー、ジョブ、稼働状況を閲覧し、読み取り専用で組織として操作します",
+            "manage": "運用者（DevResponse 組織内のみ）：組織、ベンダー、訓練、ジョブを管理し、組織として操作します。請求の変更には voice.billing.manage も必要です"
+          }
+        }
+      }
     },
     "orgs": {
       "title": "組織",

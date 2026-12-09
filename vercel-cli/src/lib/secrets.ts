@@ -1,5 +1,8 @@
 import { createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes } from "node:crypto";
 
+/** The DER header of an Ed25519 PKCS#8 private key; the 32-byte seed follows it (RFC 8410). */
+const ED25519_PKCS8_PREFIX = Buffer.from("302e020100300506032b657004220420", "hex");
+
 /**
  * Generators for the values devresponsekit refuses to boot (or silently fails)
  * without. Each mirrors a rule enforced by `src/lib/env.ts` in the kit, so a
@@ -96,8 +99,15 @@ export function ed25519PrivateJwkProblem(raw: string): string | null {
   let derivedX: unknown;
   // Node reads any 43-character `d` as a 32-byte seed, and every seed is a
   // valid key, so the shape check above leaves this catch as a safety net.
+  // `d` is imported alone, as a PKCS#8 seed, and `x` compared afterwards: Node
+  // 24.22 refuses a JWK whose `x` is not `d`'s public half at import, which
+  // would read a mismatched pair as a corrupt `d` (the kit's copy does the same).
   try {
-    const key = createPrivateKey({ key: { kty, crv, x, d }, format: "jwk" });
+    const key = createPrivateKey({
+      key: Buffer.concat([ED25519_PKCS8_PREFIX, Buffer.from(d, "base64url")]),
+      format: "der",
+      type: "pkcs8",
+    });
     derivedX = createPublicKey(key).export({ format: "jwk" }).x;
   } catch {
     return "does not import as an Ed25519 private key (is d truncated or corrupted?)";

@@ -177,6 +177,8 @@ describe("readiness against a live Better Auth schema (F-26)", () => {
     // Production's ledger when the consolidation shipped: main auto-deploys
     // there, so the new build must be ready on it before anyone migrates.
     const folded = CONSOLIDATED_CORE_MIGRATIONS["0002-release.sql"]!.folds.map((f) => f.id);
+    // The core files numbered after the consolidation, which this build needs too.
+    const later = REQUIRED_CORE_MIGRATIONS.filter((id) => id > "0002-release.sql");
     const ledger = async (ids: string[]) => {
       await q(`delete from "${SCHEMA}".app_schema_migrations`);
       await admin.query(
@@ -185,7 +187,12 @@ describe("readiness against a live Better Auth schema (F-26)", () => {
       );
     };
     try {
-      await ledger(["0001-initial-schema.sql", ...folded, "locales/0000-email-templates-en.sql"]);
+      await ledger([
+        "0001-initial-schema.sql",
+        ...folded,
+        ...later,
+        "locales/0000-email-templates-en.sql",
+      ]);
       logServerError.mockClear();
       expect(await probe(await freshInstance())).toEqual({
         status: 200,
@@ -193,7 +200,7 @@ describe("readiness against a live Better Auth schema (F-26)", () => {
       });
       expect(logServerError).not.toHaveBeenCalled();
 
-      await ledger(["0001-initial-schema.sql", ...folded.slice(0, 5)]);
+      await ledger(["0001-initial-schema.sql", ...folded.slice(0, 5), ...later]);
       logServerError.mockClear();
       expect((await probe(await freshInstance())).status).toBe(503);
       const call = logServerError.mock.calls.find(

@@ -26,7 +26,7 @@ const state: {
   org: { id: string } | undefined;
   roles: Array<{ id: string; organization_id: string | null }>;
   /** Permission keys the bundled roles confer (AUTHZ-3 subset check). */
-  conferredPermKeys: { key: string }[];
+  conferredPermKeys: { key: string; role_id?: string }[];
   eligibleMembers: Array<{ app_user_id: string }>;
   membership: { id: string } | undefined;
   listExec: unknown[];
@@ -1189,5 +1189,65 @@ describe("a conferral refusal records a bounded slice of the ids the body named"
       requestedRoleIds: distinctIds.slice(0, 20),
       requestedRoleCount: 499,
     });
+  });
+});
+
+describe("ADR-0003: no group bundles a Voice operator role", () => {
+  const operatorRole = () => {
+    state.conferredPermKeys = [{ key: "voice.ops.manage", role_id: ROLE }];
+    accessGetter.mockResolvedValue(superadmin(["admin.groups.assign"]));
+  };
+  const expectRefusal = () =>
+    expect(auditMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: "admin.permission.conferral_denied",
+        outcome: "denied",
+        organizationId: ORG_A,
+        reason: "voice_operator_key_placement",
+        metadata: expect.objectContaining({
+          action: "group_roles_add",
+          roleIds: [ROLE],
+          problem: "voice_operator_role_in_group",
+        }),
+      }),
+    );
+
+  it("POST 403 even for a SUPERADMIN cookie session", async () => {
+    operatorRole();
+    const res = await roles.POST(
+      req(`groups/${GROUP}/roles`, { method: "POST", body: { roleIds: [ROLE] } }),
+      groupCtx,
+    );
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ reason: "voice_operator_role_in_group" });
+    expectRefusal();
+    expect(state.insertedValues).toEqual([]);
+  });
+
+  it("PATCH 403 when `add` names one, even for a SUPERADMIN cookie session", async () => {
+    operatorRole();
+    const res = await roles.PATCH(
+      req(`groups/${GROUP}/roles`, { method: "PATCH", body: { add: [ROLE], remove: [] } }),
+      groupCtx,
+    );
+    expect(res.status).toBe(403);
+    expectRefusal();
+    expect(state.insertedValues).toEqual([]);
+  });
+
+  it("an org admin holding the operator key cannot bundle it either (AUTHZ-3)", async () => {
+    state.conferredPermKeys = [{ key: "voice.ops.read", role_id: ROLE }];
+    accessGetter.mockResolvedValue(orgAdmin(["admin.groups.assign", "voice.ops.read"]));
+    const res = await roles.POST(
+      req(`groups/${GROUP}/roles`, { method: "POST", body: { roleIds: [ROLE] } }),
+      groupCtx,
+    );
+    expect(res.status).toBe(403);
+    expect(auditMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reason: "unheld_permissions",
+        metadata: expect.objectContaining({ unheldPermissions: ["voice.ops.read"] }),
+      }),
+    );
   });
 });

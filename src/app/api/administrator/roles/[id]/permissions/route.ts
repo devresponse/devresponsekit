@@ -22,7 +22,12 @@ import {
   conferrablePermissions,
   unheldPermissionKeys,
 } from "@/lib/admin/grantable-permissions.server";
-import { refuseUnconferrable, type RefusingGuard } from "@/lib/admin/refusals.server";
+import {
+  refuseOperatorKeyPlacement,
+  refuseUnconferrable,
+  type RefusingGuard,
+} from "@/lib/admin/refusals.server";
+import { operatorKeyRoleProblem } from "@/lib/voice/operator-keys.server";
 import { isUuid } from "@/lib/admin/user-target.server";
 import { withAdminRoute } from "@/lib/http/route-handler.server";
 import { dualListPatchSchema } from "@/lib/validation/dual-list";
@@ -219,6 +224,17 @@ export const POST = withAdminRoute(async function POST(request: NextRequest, ctx
     if (unheld.length > 0) {
       return refuseUnheldKeys(guard, request, role, "role_permissions_add", unheld);
     }
+  }
+  // ADR-0003: a Voice operator key goes only on a role of the operator
+  // organization that no group bundles, whoever attaches it.
+  const operatorProblem = await operatorKeyRoleProblem(role, parsed.data.ids);
+  if (operatorProblem) {
+    return refuseOperatorKeyPlacement(guard, request, {
+      action: "role_permissions_add",
+      organizationId: role.organization_id,
+      problem: operatorProblem,
+      metadata: { roleId: role.id, roleKey: role.key },
+    });
   }
 
   // Resolve key -> permission_id. Keys not in the catalog are dropped.
@@ -494,6 +510,16 @@ export const PATCH = withAdminRoute(async function PATCH(request: NextRequest, c
     if (unheldRemoved.length > 0) {
       return refuseUnheldKeys(guard, request, role, "role_permissions_remove", unheldRemoved);
     }
+  }
+  // ADR-0003, as on POST.
+  const operatorProblem = await operatorKeyRoleProblem(role, add);
+  if (operatorProblem) {
+    return refuseOperatorKeyPlacement(guard, request, {
+      action: "role_permissions_add",
+      organizationId: role.organization_id,
+      problem: operatorProblem,
+      metadata: { roleId: role.id, roleKey: role.key },
+    });
   }
 
   // Keys not in the catalog resolve to nothing, as on POST and DELETE.

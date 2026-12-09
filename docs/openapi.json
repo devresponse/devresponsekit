@@ -100,7 +100,17 @@
               "account.read": "account.read",
               "account.profile.write": "account.profile.write",
               "account.preferences.write": "account.preferences.write",
-              "account.apikeys.manage": "account.apikeys.manage"
+              "account.apikeys.manage": "account.apikeys.manage",
+              "voice.calls.read": "voice.calls.read",
+              "voice.calls.manage": "voice.calls.manage",
+              "voice.agents.manage": "voice.agents.manage",
+              "voice.knowledge.manage": "voice.knowledge.manage",
+              "voice.outbound.manage": "voice.outbound.manage",
+              "voice.credentials.manage": "voice.credentials.manage",
+              "voice.billing.read": "voice.billing.read",
+              "voice.billing.manage": "voice.billing.manage",
+              "voice.ops.read": "voice.ops.read",
+              "voice.ops.manage": "voice.ops.manage"
             }
           }
         }

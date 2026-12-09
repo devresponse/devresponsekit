@@ -837,7 +837,35 @@
         "description": "删除会将该权限从目录中移除。它不得被任何角色引用。",
         "confirm": "删除权限"
       },
-      "deleteError": "无法删除该权限。"
+      "deleteError": "无法删除该权限。",
+      "catalog": {
+        "voice": {
+          "calls": {
+            "read": "查看通话、转录、录音、留言和预约。同时拥有 voice.agents.manage 时，还可永久删除通话和预约",
+            "manage": "处理通话：查看通话、更新留言、创建和修改预约、归档通话。开启提醒电话还需要 voice.outbound.manage"
+          },
+          "agents": {
+            "manage": "配置代理及其信息和问候语。购买或释放号码还需要 voice.billing.manage，更改 Voice 设置还需要 voice.outbound.manage，删除通话记录还需要 voice.calls.read"
+          },
+          "knowledge": {
+            "manage": "上传、查看、重新处理和删除知识文档，并在其中搜索"
+          },
+          "outbound": {
+            "manage": "管理外呼：联系人、同意记录、拒绝来电名单、通话任务和活动。更改 Voice 设置还需要 voice.agents.manage，提醒电话还需要 voice.calls.manage"
+          },
+          "credentials": {
+            "manage": "管理组织自己的供应商密钥和 Webhook，并查看其审计日志"
+          },
+          "billing": {
+            "read": "查看套餐、账单账户、用量、发票和账单历史",
+            "manage": "购买、更改或取消套餐，设置超额上限并打开账单门户。购买号码还需要 voice.agents.manage；运营方的账单更改还需要 voice.ops.manage"
+          },
+          "ops": {
+            "read": "运营方，仅限 DevResponse 组织：查看所有组织以及平台的供应商、任务和健康状况；以只读方式代表组织操作",
+            "manage": "运营方，仅限 DevResponse 组织：管理组织、供应商、演练和任务，并代表组织操作。账单更改还需要 voice.billing.manage"
+          }
+        }
+      }
     },
     "orgs": {
       "title": "组织",

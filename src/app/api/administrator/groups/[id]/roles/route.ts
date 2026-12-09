@@ -14,7 +14,12 @@ import {
   conferrablePermissions,
   unheldPermissionKeys,
 } from "@/lib/admin/grantable-permissions.server";
-import { boundedRequestList, refuseUnconferrable } from "@/lib/admin/refusals.server";
+import {
+  boundedRequestList,
+  refuseOperatorKeyPlacement,
+  refuseUnconferrable,
+} from "@/lib/admin/refusals.server";
+import { rolesCarryingOperatorKeys } from "@/lib/voice/operator-keys.server";
 import { isUuid } from "@/lib/admin/user-target.server";
 import { withAdminRoute } from "@/lib/http/route-handler.server";
 import { dualListPatchSchema } from "@/lib/validation/dual-list";
@@ -171,6 +176,18 @@ export const POST = withAdminRoute(async function POST(request: NextRequest, ctx
         },
       });
     }
+  }
+
+  // ADR-0003: a role carrying a Voice operator key is held one person at a
+  // time, so no group bundles it, whoever asks (super admins included).
+  const operatorRoles = await rolesCarryingOperatorKeys(roleIds);
+  if (operatorRoles.length > 0) {
+    return refuseOperatorKeyPlacement(guard, request, {
+      action: "group_roles_add",
+      organizationId: group.organization_id,
+      problem: "voice_operator_role_in_group",
+      metadata: { groupId: id, key: group.key, roleIds: operatorRoles },
+    });
   }
 
   // Review #218: the row carries the org of both ends; the composite FKs
@@ -394,6 +411,17 @@ export const PATCH = withAdminRoute(async function PATCH(request: NextRequest, c
         });
       }
     }
+  }
+
+  // ADR-0003, as on POST: no group bundles a role carrying an operator key.
+  const operatorRoles = await rolesCarryingOperatorKeys(add);
+  if (operatorRoles.length > 0) {
+    return refuseOperatorKeyPlacement(guard, request, {
+      action: "group_roles_add",
+      organizationId: group.organization_id,
+      problem: "voice_operator_role_in_group",
+      metadata: { groupId: id, key: group.key, roleIds: operatorRoles },
+    });
   }
 
   const outcome = await db.transaction().execute(async (trx) => {

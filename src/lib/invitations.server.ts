@@ -16,6 +16,7 @@ import type { SendAppEmailResult } from "@/lib/email/send.server";
 import { getServerEnv } from "@/lib/env";
 import { INVITATION_TTL_MS } from "@/lib/token-ttls";
 import { ACTIVE_ORGANIZATION_STATUS } from "@/lib/validation/organizations";
+import { rolesCarryingOperatorKeys } from "@/lib/voice/operator-keys.server";
 
 /**
  * Organization invitations.
@@ -367,6 +368,9 @@ export async function enforceInviterStanding(input: {
  *     fast-path; a superuser holds the full catalog by definition);
  *   - otherwise every permission the role carries must be in the inviter's
  *     CURRENT held set for that org (active membership required).
+ *
+ * A role carrying a Voice operator key is never granted this way, whoever
+ * invited (ADR-0003): it may have gained the key after the invitation was sent.
  */
 export async function inviterMayConferRole(input: {
   invitedByAppUserId: string | null;
@@ -374,6 +378,7 @@ export async function inviterMayConferRole(input: {
   organizationId: string;
 }): Promise<boolean> {
   if (!input.invitedByAppUserId) return false;
+  if ((await rolesCarryingOperatorKeys([input.roleId])).length > 0) return false;
   if (await userIsGlobalSuperuser(input.invitedByAppUserId)) return true;
   const conferred = await permissionKeysForRoles([input.roleId]);
   if (conferred.length === 0) return true;

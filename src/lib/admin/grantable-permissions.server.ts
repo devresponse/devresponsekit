@@ -3,6 +3,7 @@ import type { Kysely } from "kysely";
 import { db } from "@/db/database";
 import type { AppDatabase } from "@/db/schema/app-schema";
 import { scopesAuthorize } from "@/lib/api-auth/scopes";
+import { isVoiceOperatorPermission } from "@/lib/voice/permissions";
 
 /**
  * Privilege-escalation guard helpers (AUTHZ-3).
@@ -328,12 +329,22 @@ export function unheldPermissionKeys(
  *     authorize, so a narrowly-scoped key can never confer authority beyond
  *     its scopes even when its owner (or a superuser owner) holds more.
  *
+ * Neither ever includes `voice.ops.read` or `voice.ops.manage` (ADR-0003).
+ *
  * Feed the result to {@link unheldPermissionKeys} in place of the raw held set.
  */
 export function conferrablePermissions(
   heldPermissions: ReadonlyArray<string>,
   grantedScopes: ReadonlyArray<string> | null,
 ): string[] {
-  if (grantedScopes === null) return [...heldPermissions];
-  return heldPermissions.filter((key) => scopesAuthorize(grantedScopes, key));
+  // ADR-0003: the two Voice operator keys are never conferrable through this
+  // path, whoever holds them. Every call site takes it for a caller that is
+  // not a super admin at a browser (an org admin, or any bearer credential),
+  // and only a super admin may give the keys, one person at a time, through a
+  // role in the operator organization (`src/lib/voice/operator-keys.server.ts`).
+  // Leaving them out also refuses such a caller REMOVING them (REVOKE-1), so
+  // an operator's grant is changed by a super admin only.
+  const held = heldPermissions.filter((key) => !isVoiceOperatorPermission(key));
+  if (grantedScopes === null) return held;
+  return held.filter((key) => scopesAuthorize(grantedScopes, key));
 }

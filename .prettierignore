@@ -8,6 +8,8 @@ test-results
 src/db/schema/generated.ts
 docs/openapi.json
 docs/openapi-admin.json
+# The Voice token contract, copied byte for byte from devresponsevoice
+docs/contracts/voice/kit-token.json
 sdk
 pnpm-lock.yaml
 *.md

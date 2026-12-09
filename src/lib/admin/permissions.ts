@@ -10,6 +10,8 @@
  * This module MUST stay free of side effects and runtime imports — it
  * only exports static data and pure predicates over it.
  */
+import { VOICE_PERMISSION_KEYS } from "@/lib/voice/permissions";
+
 export interface AdminPermissionDescriptor {
   key: string;
   description: string;
@@ -103,6 +105,10 @@ export const SUPERUSER_PERMISSIONS: ReadonlyArray<string> = [
   "audit.view",
   SUPERADMIN_PERMISSION,
   ...ANY_ADMIN_PERMISSION,
+  // ADR-0003: a super admin holds every Voice key too, in each organization
+  // they are an active member of. The token endpoint still mints the two
+  // operator keys only for the operator organization.
+  ...VOICE_PERMISSION_KEYS,
 ];
 
 /**

@@ -837,7 +837,35 @@
         "description": "Deleting removes the permission from the catalog. It must not be referenced by any role.",
         "confirm": "Delete permission"
       },
-      "deleteError": "Could not delete the permission."
+      "deleteError": "Could not delete the permission.",
+      "catalog": {
+        "voice": {
+          "calls": {
+            "read": "Read calls, transcripts, recordings, messages and appointments. With voice.agents.manage, also delete calls and appointments for good",
+            "manage": "Handle calls: read them, update messages, create and change appointments, archive calls. Turning on a reminder call also needs voice.outbound.manage"
+          },
+          "agents": {
+            "manage": "Configure agents, their facts and greetings. Also needs voice.billing.manage to buy or release numbers, voice.outbound.manage to change Voice settings, and voice.calls.read to delete call records"
+          },
+          "knowledge": {
+            "manage": "Upload, read, reprocess and delete knowledge documents, and search them"
+          },
+          "outbound": {
+            "manage": "Run outbound calling: contacts, consents, do-not-call, call tasks and campaigns. Changing Voice settings also needs voice.agents.manage, and a reminder call voice.calls.manage"
+          },
+          "credentials": {
+            "manage": "Manage the organization's own vendor keys and its webhooks, and read its audit log"
+          },
+          "billing": {
+            "read": "See plans, the billing account, usage, invoices and billing history",
+            "manage": "Buy, change or cancel a plan, set the overage cap and open the billing portal. Buying numbers also needs voice.agents.manage; operator billing changes also need voice.ops.manage"
+          },
+          "ops": {
+            "read": "Operator, in the DevResponse organization only: read every organization and the platform's vendors, jobs and health; act as an organization read-only",
+            "manage": "Operator, in the DevResponse organization only: manage organizations, vendors, drills and jobs, and act as an organization. Billing changes also need voice.billing.manage"
+          }
+        }
+      }
     },
     "orgs": {
       "title": "Organizations",

@@ -14,6 +14,7 @@
  * unit tests alike.
  */
 import { ANY_ADMIN_PERMISSION } from "@/lib/admin/permissions";
+import { VOICE_PERMISSION_KEYS } from "@/lib/voice/permissions";
 
 /**
  * User-level scopes for the Account self-service surface. These are NOT
@@ -37,6 +38,10 @@ export const ACCOUNT_SCOPES: ReadonlyArray<string> = [
 export const API_SCOPE_CATALOG: ReadonlyArray<string> = [
   ...ANY_ADMIN_PERMISSION,
   ...ACCOUNT_SCOPES,
+  // ADR-0003: the ten Voice keys, so an API key or OAuth client can be
+  // limited to some of them. They guard nothing in the kit; the token
+  // endpoint narrows a Voice token's scope by them.
+  ...VOICE_PERMISSION_KEYS,
 ];
 
 const ACCOUNT_SCOPE_SET = new Set(ACCOUNT_SCOPES);

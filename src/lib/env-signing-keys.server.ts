@@ -30,6 +30,9 @@ export const SIGNING_KEY_VARIABLES = [
   "API_JWT_PREVIOUS_PRIVATE_KEY",
 ] as const;
 
+/** The DER header of an Ed25519 PKCS#8 private key; the 32-byte seed follows it (RFC 8410). */
+const ED25519_PKCS8_PREFIX = Buffer.from("302e020100300506032b657004220420", "hex");
+
 const DOES_NOT_IMPORT = "does not import as an Ed25519 private key (is d truncated or corrupted?)";
 const X_IS_NOT_D_PUBLIC_HALF = "has an x member that is not the public half of its d";
 
@@ -52,7 +55,20 @@ export function ed25519KeyPairProblem(raw: string): string | null {
     const jwk = JSON.parse(raw) as Record<string, unknown>;
     x = jwk.x;
     const { kty, crv, d } = jwk;
-    const key = createPrivateKey({ key: { kty, crv, x, d } as JsonWebKey, format: "jwk" });
+    if (kty !== "OKP" || crv !== "Ed25519" || typeof d !== "string" || typeof x !== "string") {
+      return DOES_NOT_IMPORT;
+    }
+    // Imported from `d` alone, then `x` is compared with what `d` derives.
+    // Node 24.22 refuses a JWK whose `x` is not `d`'s public half at import
+    // ("Invalid JWK OKP key"), which made a mismatched pair read as a corrupt
+    // `d`; and a JWK import requires `x`. So `d` goes in as a PKCS#8 seed.
+    const seed = Buffer.from(d, "base64url");
+    if (seed.length !== 32) return DOES_NOT_IMPORT;
+    const key = createPrivateKey({
+      key: Buffer.concat([ED25519_PKCS8_PREFIX, seed]),
+      format: "der",
+      type: "pkcs8",
+    });
     if (key.asymmetricKeyType !== "ed25519") return DOES_NOT_IMPORT;
     derivedX = createPublicKey(key).export({ format: "jwk" }).x;
   } catch {

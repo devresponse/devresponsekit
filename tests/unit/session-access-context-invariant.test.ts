@@ -56,6 +56,8 @@ const DIRECT_CALLERS: Record<string, string> = {
     "resolves the launching principal by id; /api/sso/launch refuses an impersonated session outright before this is reached",
   "app/api/administrator/api-keys/route.ts":
     "resolves the credential OWNER's context for the on-behalf rank bound (MACHINE-2), not the caller's session",
+  "lib/voice/organization-lookup.server.ts":
+    "resolves each MEMBER of the organization Voice looks up, bound to that organization; the caller is the platform client, never a cookie session",
   "app/api/v1/auth/token/route.ts":
     "mint path: resolves the principal against the credential's bound org, never a cookie",
 };

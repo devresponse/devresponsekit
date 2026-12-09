@@ -345,6 +345,7 @@ const APP_DYNAMIC_ROUTES: Record<string, string> = {
   "api/v1/admin/api-keys/[id]": "an API key's record id, never the key",
   "api/v1/admin/oauth-clients/[id]": "an OAuth client's uuid, never its secret",
   "api/v1/me/api-keys/[id]": "an API key's record id, never the key",
+  "api/v1/organizations/[id]": RECORD_ID,
   "api/v1/users/[id]": RECORD_ID,
 };
 

@@ -18,6 +18,7 @@ import {
 } from "@/lib/api-auth/jwt.server";
 import { readActiveSourceCredential } from "@/lib/api-auth/revocation.server";
 import { intersectScopes } from "@/lib/api-auth/scopes";
+import { carriesPlatformLookupScope } from "@/lib/voice/platform-scope";
 
 /**
  * Unified caller resolution (design docs/design-api-keys-and-tokens.md
@@ -129,6 +130,13 @@ export interface ResolveCallerOptions {
    * its own resource identifier. Ignored for API keys and cookies.
    */
   expectedAudience?: string | string[];
+  /**
+   * ADR-0003 (token spec rule 10): admit a token carrying the platform scope
+   * `platform.voice.lookup`. Only the two Voice lookups pass it. Everywhere
+   * else such a credential does not resolve at all, so no other route, guard
+   * or gateway can be reached with it, whatever it checks afterwards.
+   */
+  allowPlatformLookup?: boolean;
 }
 
 /** Extracts the `Bearer` token (if any) from the Authorization header. */
@@ -180,6 +188,9 @@ export async function resolveCallerDetailed(
       if (!env.API_KEYS_ENABLED) return reject("path_disabled");
       const verified = await verifyApiKey(token);
       if (!verified) return reject("invalid_credential");
+      // ADR-0003: no API key can be issued the platform scope; refuse one
+      // that carries it anyway, as on the JWT path below.
+      if (carriesPlatformLookupScope(verified.scopes)) return reject("invalid_credential");
       // A Better Auth ban revokes browser sessions but does NOT touch
       // app_users.status, which is all getUserAccessContext reads — so an
       // API key would otherwise keep authenticating after its owner is
@@ -245,6 +256,15 @@ export async function resolveCallerDetailed(
         // Every consumer (the guards, delegation bounds, the MCP exchange)
         // reads the capped set from here.
         grantedScopes = intersectScopes(verified.scopes, source.scopes);
+      }
+      // ADR-0003: the platform client's token opens the two Voice lookups and
+      // nothing else. Checked on the claim AND on the capped set, so neither a
+      // token minted before a scope change nor one minted after it slips by.
+      if (
+        !options.allowPlatformLookup &&
+        (carriesPlatformLookupScope(verified.scopes) || carriesPlatformLookupScope(grantedScopes))
+      ) {
+        return reject("invalid_credential");
       }
       // Same as the API-key path: a banned owner's still-valid access token
       // must stop authenticating immediately (AUTH-1).

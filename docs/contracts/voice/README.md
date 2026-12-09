@@ -25,12 +25,17 @@ names W1-KIT. Take it in its own kit pull request:
 
 ## Where each rule is built
 
+Rules are numbered by their position in the spec's `rules` array, counting from 1. (Voice's W1-KIT brief counts from 0, so its rule 5 is rule 6 here.)
+
 | Rule | Where |
 | --- | --- |
 | Permissions and operator keys (6) | `src/lib/voice/permissions.ts`, `src/lib/voice/operator-keys.server.ts`, migration `0003-voice-permissions.sql` |
 | Active member, audience, lifetime, scope, operator keys in tokens, `cid`, `sub` (1 to 7, 13) | `src/lib/voice/token.ts`, `mintVoiceToken` in `src/app/api/v1/auth/token/route.ts`, `mintVoiceAccessToken` in `src/lib/api-auth/jwt.server.ts` |
 | Session grant (8) | the `session` branch of the token route; `getSessionByCookieValue` in `src/lib/auth-guard.ts` |
 | Resource (9) | `src/lib/api-auth/resources.ts`, `VOICE_PUBLIC_ORIGIN` |
+| Platform client (10) | `src/lib/voice/platform-scope.ts`, `platform-client.server.ts`, `platform-lookup.server.ts`; `allowPlatformLookup` in `src/lib/api-auth/resolve-caller.server.ts`; the platform checks in the token route and in `src/app/api/v1/admin/oauth-clients/` |
+| Organization status, deleted organizations, the three lists (11, 12) | `src/lib/voice/organization-lookup.server.ts`, `src/app/api/v1/organizations/[id]/route.ts`, migration `0004-voice-deleted-organizations.sql` |
+| One user ID (13) | `readVoiceUser` and the platform path of `src/app/api/v1/users/[id]/route.ts` |
 
 ADR-0003 in [docs/architecture.md](../../architecture.md#adr-0003--devresponse-voice-permissions-and-tokens)
 records the decisions taken where the spec leaves a choice.

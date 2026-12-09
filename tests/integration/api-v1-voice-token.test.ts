@@ -454,3 +454,54 @@ describe("the claims (rules 7 and 13)", () => {
     expect(String(first.claims.cid)).toMatch(new RegExp(spec.token_source.pattern));
   });
 });
+
+describe("the platform client at the token endpoint (rule 10)", () => {
+  const PLATFORM = "platform.voice.lookup";
+  const clientGrant = (extra: Record<string, string> = {}) =>
+    req({ grant_type: "client_credentials", client_id: "c", client_secret: "s", ...extra });
+
+  beforeEach(() => {
+    verifyClientCredentials.mockResolvedValue({
+      clientRowId: "platform-row",
+      betterAuthUserId: "ba-1",
+      scopes: [PLATFORM],
+      organizationId: null,
+    });
+    getUserAccessContext.mockResolvedValue(member([], { organizationId: null }));
+  });
+
+  it("mints a kit v1 token carrying exactly the platform scope", async () => {
+    const res = await POST(clientGrant());
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.scope).toBe(PLATFORM);
+    const key = await importJWK({ ...publicJwk, alg: "EdDSA" }, "EdDSA");
+    const { payload } = await jwtVerify(body.access_token, key);
+    expect(payload.aud).toBe("devresponse-api");
+  });
+
+  it("refuses a Voice or MCP token for it (invalid_target)", async () => {
+    for (const resource of [VOICE, "https://app.example.com/api/mcp"]) {
+      const res = await POST(clientGrant({ resource }));
+      expect(res.status).toBe(400);
+      expect((await res.json()).code).toBe("invalid_target");
+    }
+  });
+
+  it("refuses a client holding the scope beside others, or bound to an organization", async () => {
+    for (const verified of [
+      { scopes: [PLATFORM, "admin.users.read"], organizationId: null },
+      { scopes: [PLATFORM], organizationId: ORG },
+    ]) {
+      verifyClientCredentials.mockResolvedValue({
+        clientRowId: "platform-row",
+        betterAuthUserId: "ba-1",
+        ...verified,
+      });
+      getUserAccessContext.mockResolvedValue(member([]));
+      const res = await POST(clientGrant());
+      expect(res.status).toBe(401);
+      expect((await res.json()).code).toBe("invalid_client");
+    }
+  });
+});

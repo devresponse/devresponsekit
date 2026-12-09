@@ -87,7 +87,7 @@ export const VOICE_PERMISSION_KEYS: ReadonlyArray<string> = VOICE_PERMISSION_CAT
 );
 
 /**
- * The two operator keys (spec `operator_permissions`, rule 5). They reach every
+ * The two operator keys (spec `operator_permissions`, rule 6). They reach every
  * customer through Voice's `/v1/ops`, so only a super admin gives them, one
  * person at a time, through a role in the operator's own organization; no role
  * receives them automatically, and a token carries them only for that

@@ -27,7 +27,7 @@ names W1-KIT. Take it in its own kit pull request:
 
 | Rule | Where |
 | --- | --- |
-| Permissions and operator keys (5) | `src/lib/voice/permissions.ts`, `src/lib/voice/operator-keys.server.ts`, migration `0003-voice-permissions.sql` |
+| Permissions and operator keys (6) | `src/lib/voice/permissions.ts`, `src/lib/voice/operator-keys.server.ts`, migration `0003-voice-permissions.sql` |
 
 ADR-0003 in [docs/architecture.md](../../architecture.md#adr-0003--devresponse-voice-permissions-and-tokens)
 records the decisions taken where the spec leaves a choice.

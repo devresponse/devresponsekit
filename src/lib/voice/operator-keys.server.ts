@@ -7,7 +7,7 @@ import { VOICE_OPERATOR_PERMISSIONS, isVoiceOperatorPermission } from "@/lib/voi
 
 /**
  * Where the two Voice operator keys may sit (ADR-0003, docs/architecture.md;
- * the token spec's rule 5).
+ * the token spec's rule 6).
  *
  * `voice.ops.read` and `voice.ops.manage` open Voice's `/v1/ops`, which reaches
  * every customer. So only a super admin gives them, one person at a time,

@@ -89,7 +89,8 @@ Two layers, both fail-safe (redact-by-default):
     SDK builds the context (R11);
   - **breadcrumbs** (`beforeBreadcrumb`), as they are recorded. The URL loses its query,
     and the `url.query` / `url.fragment` keys are dropped: the SDK's outgoing-request
-    breadcrumbs on the server copy the fragment verbatim whatever the policy says;
+    breadcrumbs on the server copied the fragment verbatim whatever the policy said until
+    Sentry 11.25, which applies `urlQueryParams` to fragments too;
   - **Session Replay** (browser only, F-23), which none of the hooks above reach. The
     `replay_event` (`urls`, `request.url`, the `Referer` header) goes through an event
     processor. The SDK's own recording frames (navigation, request and asset spans; click
@@ -130,7 +131,8 @@ Two layers, both fail-safe (redact-by-default):
   `dataCollection` builds on the SDK's own **permissive** defaults, the categories that
   default to _on_ are closed by name too — GraphQL documents/variables, database query
   values (`databaseQueryData`, which the bridge mapped to `false`), queue task arguments
-  (`queues`, new in Sentry 11) and stack-frame local variables. They are inert until the
+  (`queues`, new in Sentry 11), MCP tool and prompt content (`mcp`, new by Sentry 11.25)
+  and stack-frame local variables. They are inert until the
   matching integration is enabled; spelling them out is what keeps enabling one from
   silently opening a channel. `tests/unit/sentry-scrub.test.ts` asserts the policy **as
   the SDK resolves it**, exactly, so an upstream rename, a new category or a default flip

@@ -444,9 +444,10 @@ describe("F-10: replacing a password revokes the account's bearer credentials", 
   });
 
   it("a completed reset ends every session of the account BEFORE it revokes the credentials", async () => {
-    // Better Auth deletes the account's sessions only after `onPasswordReset`
-    // returns. Revoking credentials first left the thief's cookie valid for the
-    // whole revoke, long enough to mint a key the revoke never saw.
+    // Better Auth 1.7.7 deleted the account's sessions only after
+    // `onPasswordReset` returned. Revoking credentials first left the thief's
+    // cookie valid for the whole revoke, long enough to mint a key the revoke
+    // never saw. (1.7.30 deletes them before the hook; this pins the order.)
     const w = await world();
     const order: string[] = [];
     revokeBearerCredentialsMock.mockImplementation(async () => {
@@ -490,13 +491,17 @@ describe("F-10: replacing a password revokes the account's bearer credentials", 
     expect(await w.auth.api.getSession({ headers: w.sHeaders })).toBeNull();
   });
 
-  it("a failure to end the sessions early is logged; the credentials still go and Better Auth still signs S out", async () => {
+  it("a failure of the hook's own sweep is logged; the credentials still go and S stays signed out", async () => {
     const w = await world();
     const ctx = await w.auth.$context;
-    // Fail only OUR early delete; Better Auth's own sweep after the hook goes
-    // through the same adapter method and must still run.
+    // Fail only OUR sweep. Better Auth 1.7.30 runs its own through the same
+    // adapter method first, inside the reset's transaction and before
+    // `onPasswordReset` (1.7.7 ran it after the hook), so let that first call
+    // through; the call count pins that order.
+    const vendorSweep = ctx.internalAdapter.deleteUserSessions.bind(ctx.internalAdapter);
     const deleteUserSessions = vi
       .spyOn(ctx.internalAdapter, "deleteUserSessions")
+      .mockImplementationOnce(vendorSweep)
       .mockRejectedValueOnce(new Error("db down"));
 
     try {
@@ -504,6 +509,7 @@ describe("F-10: replacing a password revokes the account's bearer credentials", 
       await expect(
         w.auth.api.resetPassword({ body: { newPassword: NEW_PASSWORD, token } }),
       ).resolves.toEqual({ status: true });
+      expect(deleteUserSessions).toHaveBeenCalledTimes(2);
     } finally {
       deleteUserSessions.mockRestore();
     }

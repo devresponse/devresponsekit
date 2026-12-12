@@ -64,13 +64,15 @@ export async function revokeSessionsImpersonatedBy(
  * Ends every session whose `userId` is this account, through Better Auth's
  * own `deleteUserSessions` (so a configured secondary storage is cleared too).
  *
- * It is the sweep `revokeSessionsOnPasswordReset` runs, moved earlier (F-10).
- * Better Auth runs that sweep only after `onPasswordReset` returns, and the
- * hook revokes the account's bearer credentials before that. Until the sweep,
+ * It is the sweep `revokeSessionsOnPasswordReset` runs, repeated before the
+ * reset hook revokes the account's bearer credentials (F-10). Until the sweep,
  * a stolen cookie still authenticates, and a key it mints during the
- * revocation would survive it. The reset hook calls this first, so such a
- * request is refused by the issuance fence (`issuance-fence.server.ts`).
- * Better Auth's own sweep then finds nothing to delete.
+ * revocation would survive it; with the sessions gone, such a request is
+ * refused by the issuance fence (`issuance-fence.server.ts`). Better Auth
+ * 1.7.7 ran its sweep only after `onPasswordReset` returned, so this call was
+ * the one that ended the sessions in time. 1.7.30 runs its own before the
+ * hook, inside the reset's transaction, so this call normally finds nothing;
+ * it is kept so the order holds whatever the vendor does.
  *
  * Throws on failure; the reset hook logs it. `context` is injectable like
  * {@link revokeSessionsImpersonatedBy}'s.

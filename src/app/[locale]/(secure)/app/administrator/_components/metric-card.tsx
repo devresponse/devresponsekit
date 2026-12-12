@@ -66,11 +66,13 @@ export function MetricCard({ label, value, hint, icon, href, locale }: MetricCar
 
   if (!href) return card;
 
+  // No aria-label: the link is named by the card it wraps (label, value,
+  // hint). WCAG 2.5.3 (Label in Name, axe 4.14's label-content-name-mismatch)
+  // refuses a name that leaves out the text it shows, as `label` alone did.
   return (
     <LocaleLink
       href={href as "/"}
       locale={locale}
-      aria-label={label}
       className="focus-visible:ring-ring block rounded-lg focus-visible:ring-2 focus-visible:outline-none"
     >
       {card}

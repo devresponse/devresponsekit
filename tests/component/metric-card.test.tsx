@@ -44,7 +44,8 @@ describe("MetricCard", () => {
         locale="en"
       />,
     );
-    const link = screen.getByRole("link", { name: "Organizations" });
+    // Named by the card's text, which it shows (WCAG 2.5.3): label, then value.
+    const link = screen.getByRole("link", { name: "Organizations 5" });
     expect(link.getAttribute("href")).toContain("/app/administrator/organizations");
   });
 

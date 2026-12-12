@@ -22,7 +22,7 @@
   "dependencies": {
     "@vercel/sdk": "1.28.74",
     "commander": "15.1.0",
-    "vercel": "62.2.0"
+    "vercel": "63.0.1"
   },
   "devDependencies": {
     "@types/node": "26.6.11",

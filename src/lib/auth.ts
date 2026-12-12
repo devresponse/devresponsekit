@@ -209,7 +209,7 @@ export const auth = betterAuth({
           err: error,
         });
       }
-      // F-08: `revokeSessionsOnPasswordReset` (run by Better Auth right after
+      // F-08: `revokeSessionsOnPasswordReset` (run by Better Auth just before
       // this hook) deletes the user's sessions by `userId`, which misses every
       // session they opened AS SOMEONE ELSE — those carry the target's id and
       // name this user only in `impersonatedBy`. A reset is the "my account is
@@ -228,14 +228,16 @@ export const auth = betterAuth({
           betterAuthUserId: user.id,
         });
       }
-      // F-10: end the account's own sessions NOW, before its credentials are
-      // revoked below. Better Auth deletes them only after this hook returns,
-      // so until then a stolen cookie still authenticates, and a key it mints
-      // while the credentials are being revoked would survive. With the
-      // sessions gone first, such a request is refused by the issuance fence
-      // (`issuance-fence.server.ts`). Better Auth's own sweep then finds
-      // nothing. Own try/catch: if this fails, the credentials are still
-      // revoked and the vendor's sweep still runs after the hook.
+      // F-10: the account's own sessions must be gone before its credentials
+      // are revoked below: until then a stolen cookie still authenticates, and
+      // a key it mints while the credentials are being revoked would survive.
+      // With the sessions gone first, such a request is refused by the
+      // issuance fence (`issuance-fence.server.ts`). Better Auth 1.7.7 deleted
+      // them only after this hook returned, so this sweep was the one that
+      // counted; 1.7.30 deletes them itself before calling this hook, inside
+      // the reset's transaction, so this one normally finds nothing. It stays
+      // so the order holds whatever the vendor does. Own try/catch: if this
+      // fails, the credentials are still revoked.
       try {
         const { revokeOwnSessionsOf } = await import("@/lib/impersonation-sessions.server");
         await revokeOwnSessionsOf(user.id);

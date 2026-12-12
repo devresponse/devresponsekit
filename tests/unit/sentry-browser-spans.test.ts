@@ -111,10 +111,13 @@ describe("browser spans through the real Sentry 11 SDK (R11)", () => {
     expect(handed).toHaveLength(spans.length);
   });
 
-  it("is needed: the SDK hands the hook the name's token and the page URL's fragment", () => {
+  it("is needed: the SDK hands the hook the name's token, though no longer the page URL's fragment", () => {
     const raw = handed.join("\n");
     expect(raw).toContain(NAME_TOKEN);
-    expect(raw).toContain(FRAGMENT_TOKEN);
+    // Sentry 11.4 handed the hook the fragment as `url.fragment`; by 11.25 the
+    // closed policy's `urlQueryParams: false` withholds fragments too. The hook
+    // stays the backstop, and the next test proves no span ships one.
+    expect(raw).not.toContain(FRAGMENT_TOKEN);
   });
 
   it("ships no token, email or query string in any span or envelope header", () => {

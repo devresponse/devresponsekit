@@ -140,9 +140,11 @@ describe("contexts.nextjs.request_path (F-23)", () => {
 /**
  * The server SDK's outgoing-request breadcrumb (`addOutgoingRequestBreadcrumb`
  * for node:http; the fetch breadcrumb builds the same data) keeps a sanitized
- * `url` but copies the fragment into `url.fragment` whatever `dataCollection`
- * says, and the query into `url.query` (withheld by the closed policy since
- * Sentry 11; Sentry 10 wrote both verbatim, as `http.query` / `http.fragment`).
+ * `url`, and copies the query into `url.query` and the fragment into
+ * `url.fragment` as far as `dataCollection.urlQueryParams` allows. Sentry 10
+ * wrote both verbatim (as `http.query` / `http.fragment`); Sentry 11.4 withheld
+ * the query under the closed policy but still copied the fragment; by 11.25 the
+ * policy governs the fragment too. The hooks stay the backstop either way.
  * The MCP gateway's call to /api/v1 carries the tool's arguments in that query.
  */
 describe("outgoing-request breadcrumbs (F-23)", () => {
@@ -169,15 +171,19 @@ describe("outgoing-request breadcrumbs (F-23)", () => {
     return event.breadcrumbs![0]!.data;
   };
 
-  it("is needed: the closed write-time policy still records the fragment", async () => {
+  it("the closed write-time policy withholds the query and, since Sentry 11.25, the fragment", async () => {
+    // Until 11.25 this test was "is needed": the policy alone still recorded
+    // the fragment. It now pins the SDK's own filtering, so an SDK that writes
+    // either again fails here, while the tests below keep proving the hooks.
     const event = await captureThroughSdk(
       { dataCollection: SENTRY_DATA_COLLECTION },
       { path: "/en/app", headers: {} },
       recordOutgoingRequest,
     );
     const crumb = onlyCrumb(event);
-    expect(crumb?.["url.fragment"]).toBe(TOKEN);
+    expect(crumb?.["url.fragment"]).toBeUndefined();
     expect(crumb?.["url.query"]).toBeUndefined();
+    expect(crumb).toEqual(SCRUBBED);
   });
 
   it("drops them as the breadcrumb is recorded", async () => {

@@ -525,9 +525,9 @@ describe("SDK parity: real @sentry/core writer + SENTRY_DATA_COLLECTION", () => 
   it("resolves with every channel closed and the bridge's frameContextLines, exactly", () => {
     // EXACT, not `toMatchObject` (R11): a category the SDK adds resolves to its
     // own default, and Sentry 11's `queues` arrived defaulting to `true` while a
-    // subset match stayed green. `graphQL` / `databaseQueryData` / `queues` /
-    // `stackFrameVariables` all default to `true` as well. `httpHeaders` is
-    // pinned by the next test.
+    // subset match stayed green, as did `mcp` by Sentry 11.25. `graphQL` / `mcp` /
+    // `databaseQueryData` / `queues` / `stackFrameVariables` all default to
+    // `true` as well. `httpHeaders` is pinned by the next test.
     const { httpHeaders, ...rest } = resolvedPolicy();
     expect(httpHeaders).toBeDefined();
     expect(rest).toEqual({
@@ -537,6 +537,7 @@ describe("SDK parity: real @sentry/core writer + SENTRY_DATA_COLLECTION", () => 
       httpBodies: [],
       genAI: { inputs: false, outputs: false },
       graphQL: { document: false, variables: false },
+      mcp: { inputs: false, outputs: false },
       databaseQueryData: false,
       queues: false,
       stackFrameVariables: false,

@@ -158,20 +158,24 @@ export const SENTRY_DATA_COLLECTION: DataCollection = {
     response: { deny: HEADER_DENY_LIST },
   },
   genAI: { inputs: false, outputs: false },
-  // The four categories below are inert in this app today — `graphQL` needs a
-  // GraphQL integration, `databaseQueryData` is read only by the Supabase
-  // integration, `queues` only by the KafkaJS one, and `stackFrameVariables`
-  // only after `includeLocalVariables` is enabled — but all four DEFAULT TO
-  // `true` under `dataCollection` (resolveDataCollectionOptions.js), so leaving
-  // them unset would make the header comment's "every category is spelled out"
-  // claim false and would silently open a channel the day one of those
-  // integrations is added. `databaseQueryData` is also a regression the switch
-  // to `dataCollection` introduced on its own: the old `sendDefaultPii: false`
-  // bridge mapped it to `false` while the `dataCollection` defaults map it to
-  // `true` — and DB query values on this app are hashed credentials, emails and
-  // session tokens. `queues` is new in Sentry 11 (message arguments of a queue
-  // task) and arrived defaulting to `true` (R11).
+  // The five categories below are inert in this app today — `graphQL` needs a
+  // GraphQL integration, `mcp` an MCP server wrapped by `wrapMcpServerWithSentry`
+  // (the kit registers MCP agents but runs no such server), `databaseQueryData`
+  // is read only by the Supabase integration, `queues` only by the KafkaJS one,
+  // and `stackFrameVariables` only after `includeLocalVariables` is enabled —
+  // but all five DEFAULT TO `true` under `dataCollection`
+  // (resolveDataCollectionOptions.js), so leaving them unset would make the
+  // header comment's "every category is spelled out" claim false and would
+  // silently open a channel the day one of those integrations is added.
+  // `databaseQueryData` is also a regression the switch to `dataCollection`
+  // introduced on its own: the old `sendDefaultPii: false` bridge mapped it to
+  // `false` while the `dataCollection` defaults map it to `true` — and DB query
+  // values on this app are hashed credentials, emails and session tokens.
+  // `queues` is new in Sentry 11 (message arguments of a queue task) and arrived
+  // defaulting to `true` (R11). `mcp` (tool and prompt arguments, tool results)
+  // arrived the same way by Sentry 11.25, which the resolved-policy test caught.
   graphQL: { document: false, variables: false },
+  mcp: { inputs: false, outputs: false },
   databaseQueryData: false,
   queues: false,
   stackFrameVariables: false,

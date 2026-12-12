@@ -249,8 +249,11 @@ describe("Tailwind 4 compiles the classes the source writes (F-119)", () => {
       "group-data-[collapsible=icon]:w-(--sidebar-width-icon)",
       "origin-(--radix-dropdown-menu-content-transform-origin)",
     ]);
-    const body = (selectorStart: string) =>
-      rules(css).find((r) => r.selector.startsWith(selectorStart))?.body ?? "";
+    // By class name anywhere in the selector, not at its start: Tailwind 4.3.5
+    // wraps a `group-*` variant's whole selector in `:is(...)` (4.3.3 wrote the
+    // class first, then `:is(:where(.group)[...] *)`).
+    const body = (className: string) =>
+      rules(css).find((r) => r.selector.includes(className))?.body ?? "";
     expect(body(".w-\\(--sidebar-width\\)")).toMatch(/width:\s*var\(--sidebar-width\)/);
     expect(body(".group-data-\\[collapsible\\=icon\\]\\:w-\\(--sidebar-width-icon\\)")).toMatch(
       /width:\s*var\(--sidebar-width-icon\)/,

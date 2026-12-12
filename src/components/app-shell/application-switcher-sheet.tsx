@@ -99,9 +99,16 @@ export function ApplicationSwitcherSheet({
       }}
     >
       <SheetTrigger asChild>
-        <Button type="button" variant="outline" size="sm" aria-label={t("switchApplication")}>
+        {/*
+          The name comes from the content, not an aria-label: WCAG 2.5.3
+          (Label in Name, axe 4.14's label-content-name-mismatch) wants the
+          visible "Applications" in it, so speech users can say what they see.
+          The action follows for screen readers only.
+        */}
+        <Button type="button" variant="outline" size="sm">
           <LayoutGrid className="mr-2 h-4 w-4" aria-hidden="true" />
           {t("applications")}
+          <span className="sr-only">: {t("switchApplication")}</span>
         </Button>
       </SheetTrigger>
 

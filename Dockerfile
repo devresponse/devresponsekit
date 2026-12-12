@@ -102,9 +102,18 @@ WORKDIR /app
 # perl-base 5.36.0-7+deb12u4 (CVE-2026-13221, critical, and six more) and
 # zlib1g 1:1.2.13.dfsg-1+deb12u1 (CVE-2026-85091). `install` of a package
 # that is present upgrades it to the patched bookworm-security version.
+#
+# And for those trivy found on 2026-12-11: util-linux 2.38.1-5+deb12u4
+# (CVE-2026-53613, a TOCTOU in the mount program), whose binary packages the
+# image ships as bsdutils, libblkid1, libmount1, libsmartcols1, libuuid1,
+# mount, util-linux and util-linux-extra, and glibc 2.36-9+deb12u15
+# (CVE-2026-136270, privilege escalation in AT_SECURE programs), as libc6 and
+# libc-bin.
 RUN apt-get update \
  && apt-get install --no-install-recommends -y \
       libpcre2-8-0 apt libpam-modules libzstd1 perl-base zlib1g \
+      bsdutils libblkid1 libmount1 libsmartcols1 libuuid1 mount util-linux \
+      util-linux-extra libc6 libc-bin \
  && rm -rf /var/lib/apt/lists/*
 
 # Non-root runtime user.

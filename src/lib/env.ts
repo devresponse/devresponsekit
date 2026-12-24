@@ -12,6 +12,10 @@ import {
   mailgunFromAlignmentProblem,
   splitEnvList,
 } from "@/lib/env-validators";
+import {
+  parseOAuthProviderClientHosts,
+  parseOAuthProviderResources,
+} from "@/lib/oauth-provider/config";
 
 /**
  * Server-side environment variable schema.
@@ -576,6 +580,30 @@ const serverEnvSchema = z
       (value) => (value === "" ? undefined : value),
       z.coerce.number().int().nonnegative().default(7),
     ),
+    /* ----------------------------------------------------------------- */
+    /*  OAuth provider: apps a person approves to act for them            */
+    /* ----------------------------------------------------------------- */
+    /**
+     * Master switch for connecting outside apps (Claude, ChatGPT, …) with the
+     * owner's approval (ADR-0004). DARK by default: off, the authorization
+     * server's endpoints and metadata answer 404 and Account shows no
+     * "Connected apps".
+     */
+    OAUTH_PROVIDER_ENABLED: z
+      .string()
+      .optional()
+      .transform((value) => value === "1" || value === "true"),
+    /**
+     * The services an approved app may call, as a JSON array of
+     * `{"resource", "name", "scopes"}` (`src/lib/oauth-provider/config.ts`).
+     * Required while the provider is enabled.
+     */
+    OAUTH_PROVIDER_RESOURCES: optionalNonEmpty(),
+    /**
+     * Comma-separated hosts whose client metadata documents are accepted, i.e.
+     * which apps may ask a person for approval. Unset: claude.ai, chatgpt.com.
+     */
+    OAUTH_PROVIDER_CLIENT_HOSTS: optionalNonEmpty(),
     SEED_ADMIN_EMAIL: z.string().email().optional(),
     SEED_ADMIN_PASSWORD: z.string().optional(),
     // F-40: SEED_DEFAULT_ORGANIZATION_SLUG is gone. Nothing ever read it, and
@@ -713,6 +741,30 @@ const serverEnvSchema = z
         code: "custom",
         path: ["ADMIN_TRUSTED_ORIGINS"],
         message: `every entry must be an http(s) origin; ${badTrustedOrigins.join("; ")}`,
+      });
+    }
+    // OAuth provider (ADR-0004): a bad list would otherwise surface as a refused
+    // approval, or as a scope with no text on the approval page.
+    const resources = parseOAuthProviderResources(env.OAUTH_PROVIDER_RESOURCES, { production });
+    if (!resources.ok) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["OAUTH_PROVIDER_RESOURCES"],
+        message: resources.problems.join("; "),
+      });
+    } else if (env.OAUTH_PROVIDER_ENABLED && resources.value.length === 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["OAUTH_PROVIDER_RESOURCES"],
+        message: "required when OAUTH_PROVIDER_ENABLED",
+      });
+    }
+    const clientHosts = parseOAuthProviderClientHosts(env.OAUTH_PROVIDER_CLIENT_HOSTS);
+    if (!clientHosts.ok) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["OAUTH_PROVIDER_CLIENT_HOSTS"],
+        message: clientHosts.problems.join("; "),
       });
     }
     // The sender, when this deployment really sends mail (F-27). A From the

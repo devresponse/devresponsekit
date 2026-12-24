@@ -267,7 +267,7 @@ A credential's authority is the **intersection of its scopes and its owner's per
 
 ### Access-control design decisions
 
-Two load-bearing decisions are referenced throughout the code as **ADR-0001** (three-tier access control) and **ADR-0002** (organization groups). This section is their canonical home — the standalone ADR files have been retired into it. **ADR-0003** records how the kit serves DevResponse Voice.
+Two load-bearing decisions are referenced throughout the code as **ADR-0001** (three-tier access control) and **ADR-0002** (organization groups). This section is their canonical home — the standalone ADR files have been retired into it. **ADR-0003** records how the kit serves DevResponse Voice, and **ADR-0004** how a person lets an outside app act for them.
 
 #### ADR-0001 — three tiers, one boundary module
 
@@ -351,6 +351,45 @@ DevResponse Voice is a separate product with its own API and database. It trusts
 - `owners` are active members holding `voice.credentials.manage` or `admin.users.manage`, `billing_managers` those holding `voice.billing.manage`, `call_readers` those holding `voice.calls.read` or `voice.calls.manage`. Each member is resolved exactly as the kit resolves a request in that organization (`getUserAccessContext` bound to it: direct and group roles, the super admin expansion), and a member the kit would refuse (not active, a blocked membership, banned) is in no list. A super admin who is an active member is in all three.
 - An organization that is not `active` answers with three empty lists: its memberships count for nothing in the kit (F-09), so nobody holds anything there. Voice then alerts the operator, as the spec says it does for an empty list.
 - Names are cut to the spec's 200 characters, by code point. `sub`, the three lists and `user.id` all carry `app_users.id` (rule 13).
+
+#### ADR-0004 — apps a person approves (the OAuth provider)
+
+Claude, ChatGPT and other outside apps can act for a person after that person approves them on a page of the kit. The app then calls a separate service (a _resource_, usually an MCP server) with a token the kit signed. This is the opposite direction from the machine API: there an administrator sets up a service account, here the owner of an account shares their own access. It is dark unless `OAUTH_PROVIDER_ENABLED` is on.
+
+```mermaid
+sequenceDiagram
+    participant App as App (Claude, ChatGPT)
+    participant Kit
+    participant Person
+    participant Service
+    App->>Kit: /api/auth/oauth2/authorize (client_id, resource, scope, PKCE)
+    Kit->>App: fetch the client_id document (allowed hosts only)
+    Kit->>Person: sign in, then the approval page
+    Person->>Kit: approve
+    Kit->>App: one-time code
+    App->>Kit: /api/auth/oauth2/token
+    Kit->>App: access token (15 minutes) and refresh token
+    App->>Service: call with the access token
+    Service->>Service: check it with /api/auth/jwks
+```
+
+**What is used.** Better Auth's own plugins at the version the kit pins (`@better-auth/oauth-provider`, `@better-auth/cimd`, `jwt`), configured in `src/lib/oauth-provider/plugins.ts`: authorization code with PKCE (S256), rotating refresh tokens, public clients only. Writing the protocol by hand was rejected; so was adding the grant to the machine API's token endpoint, whose tokens stand for service accounts.
+
+**A separate authorization server.** Its issuer is `<BETTER_AUTH_URL>/api/auth`, with its own key and its own discovery document at `/.well-known/oauth-authorization-server/api/auth`. The kit's `/api/v1` and `/api/mcp` refuse its tokens, and no service configured here accepts theirs.
+
+**Decisions.**
+
+- **No registration.** An app is identified by the URL of a metadata document it publishes, and only on a host in `OAUTH_PROVIDER_CLIENT_HOSTS`. There is no registration endpoint and no client secret. The fetch goes to public addresses only and follows no redirect.
+- **The environment is the only list of services.** `OAUTH_PROVIDER_RESOURCES` names each service, its scopes and the sentence shown for each scope. A request must name a service (`resource`), so every token has one audience. A service or host taken out of the environment stops at the next token.
+- **A person approves every time.** The plugin would skip the page for an app approved before. An app's identity is public and a loopback return address belongs to whichever program holds the port, so a skipped page would hand a code to any program on the person's computer. `prompt=none` is refused for the same reason.
+- **The account is checked on every token** (`account-check.server.ts`): the secure shell's rule, active account and membership and no ban. The plugin does not know `app_users.status`, and without the check an app approved before a block kept renewing its access.
+- **The approval is read on every token**, so a refresh in flight during a disconnect cannot leave a live refresh token behind.
+- **What ends approvals:** the person disconnecting the app, a block or suspension of the account, a password reset or an administrator setting the password, soft delete and erasure. Reactivating does not bring them back.
+- **Up to 15 minutes remain.** A service checks a token's signature and asks nobody, so an access token already issued works until it expires. A service that cannot accept that must check with its own data on each call.
+- **Only a browser session decides.** Approving and disconnecting go through `/api/account/connected-apps`, which refuses API keys, tokens and impersonated sessions, is rate-limited, and audits `connected_app.approved`, `connected_app.declined` and `connected_app.revoked`. The plugin's own consent and client endpoints are closed (`AUTH_DISABLED_PATHS`).
+- **A token names the person by ID only** (`sub` is the Better Auth user ID, `client_id` the app). No name, email or role is in it; a service keeps its own record of what that person may do.
+
+**Tables.** Eight, in `better-auth-schema.sql`, all the plugin's. The kit reads two (`oauthClient`, `oauthConsent`) and writes them only through Better Auth's adapter. `pnpm db:prune` drops refresh tokens that expired or were replaced more than seven days ago.
 
 ## 5. Data model
 

@@ -21,7 +21,7 @@ Two related references carry the deeper detail this page links to rather than re
 | Group | Base path | Auth | Audience |
 | --- | --- | --- | --- |
 | Better Auth | `/api/auth/[...all]` | Better Auth (cookies) | Browser auth flows & OAuth callbacks |
-| Account self-service | `/api/account/*`, `/api/preferences/*` | Cookie session (`/api/account/*` also accepts a bearer credential carrying the matching `account.*` scope, except the data export `GET /api/account/export`, which is cookie-only, F-151) | The signed-in user |
+| Account self-service | `/api/account/*`, `/api/preferences/*` | Cookie session (`/api/account/*` also accepts a bearer credential carrying the matching `account.*` scope, except the data export `GET /api/account/export`, F-151, and `/api/account/connected-apps`, ADR-0004, which are cookie-only) | The signed-in user |
 | Invitations | `/api/invitations/accept` | Cookie session | Signed-in invitees accepting an organization invitation |
 | Navigation | `/api/navigation/*` | Cookie session | The web UI |
 | SSO handoff | `/api/sso/launch`, `/api/sso/consume` | Cookie session / signed token | Cross-subdomain SSO |
@@ -29,6 +29,7 @@ Two related references carry the deeper detail this page links to rather than re
 | Administrator | `/api/administrator/*` | **Cookie session** (+ `Origin` on mutations) **or Bearer** (API key / JWT, scope-bound) + `admin.*` permission | The admin console |
 | Machine API (v1) | `/api/v1/*` | **Bearer** (API key or JWT) or cookie | Integrations & the user's own self-service |
 | MCP agent gateway | `/api/mcp`, `/api/mcp/register` | **Bearer** (API key or JWT); registration public | AI agents (Model Context Protocol) — dark by default |
+| OAuth provider | `/api/auth/oauth2/authorize`, `/token`, `/revoke`, `/api/auth/jwks` | Public OAuth clients; the person approves in the browser | Apps a person connects, such as Claude or ChatGPT — dark by default ([ADR-0004](./architecture.md#adr-0004--apps-a-person-approves-the-oauth-provider)) |
 | Discovery | `/api/v1/openapi.json`, `/api/v1/jwks.json`, `/.well-known/oauth-*` | Public | Tooling · MCP / OAuth clients |
 
 All handlers are `dynamic = "force-dynamic"` (no caching of authorized data). Every mutating route runs a permission check, an origin/CSRF guard, a per-actor rate-limit, Zod validation, and an audit write.

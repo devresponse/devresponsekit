@@ -14,6 +14,7 @@ import {
 import { revokeAllBetterAuthUserSessions } from "@/lib/admin/auth-admin.server";
 import { mustUseRestore, USE_RESTORE_ERROR } from "@/lib/admin/deactivated-user";
 import { auditEvent } from "@/lib/audit.server";
+import { disconnectAllApps } from "@/lib/oauth-provider/connected-apps.server";
 
 /**
  * Shared admin status mutation core.
@@ -329,6 +330,17 @@ export async function performAdminStatusChange(
   if (endsSessions) {
     try {
       await revokeAllBetterAuthUserSessions(target.better_auth_user_id);
+      // ADR-0004: apps the person approved renew their access without a
+      // session. Token issue refuses them while the account is shut out; ended
+      // here, reactivating the account does not bring them back either.
+      await disconnectAllApps({
+        betterAuthUserId: target.better_auth_user_id,
+        appUserId: target.id,
+        reason: "account_status",
+        actorBetterAuthUserId: input.actorBetterAuthUserId,
+        request: input.request,
+        requestId: input.requestId,
+      });
     } catch (cause) {
       revocationFailure = { cause };
     }

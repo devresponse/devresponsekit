@@ -4,6 +4,7 @@ import path from "node:path";
 import { betterAuth } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { admin } from "better-auth/plugins";
+import { oauthProviderPlugins } from "@/lib/oauth-provider/plugins";
 import {
   ADMIN_PLUGIN_OPTIONS,
   AUTH_DISABLED_PATHS,
@@ -71,7 +72,20 @@ function makeAuth(opts: {
   session?: { updateAge?: number };
 }) {
   return betterAuth({
-    database: memoryAdapter({ user: [], session: [], account: [], verification: [] }),
+    database: memoryAdapter({
+      user: [],
+      session: [],
+      account: [],
+      verification: [],
+      jwks: [],
+      oauthClient: [],
+      oauthResource: [],
+      oauthClientResource: [],
+      oauthRefreshToken: [],
+      oauthAccessToken: [],
+      oauthConsent: [],
+      oauthClientAssertion: [],
+    }),
     // Allow-listed dummy (see .gitleaks.toml) — a high-entropy literal here trips gitleaks generic-api-key.
     secret: "test-secret-test-secret-test-secret",
     baseURL: BASE_URL,
@@ -85,6 +99,12 @@ function makeAuth(opts: {
         ...(opts.allowImpersonatingAdmins === undefined
           ? {}
           : { allowImpersonatingAdmins: opts.allowImpersonatingAdmins }),
+      }),
+      ...oauthProviderPlugins({
+        NODE_ENV: "test",
+        BETTER_AUTH_URL: BASE_URL,
+        OAUTH_PROVIDER_RESOURCES: undefined,
+        OAUTH_PROVIDER_CLIENT_HOSTS: undefined,
       }),
     ],
   });
@@ -377,7 +397,10 @@ describe("IMP-3 / F-06: an impersonated session reaches only the allow-list", ()
 
   interface EndpointShape {
     path?: string;
-    options?: { method?: string | string[]; metadata?: { SERVER_ONLY?: boolean } };
+    options?: {
+      method?: string | string[];
+      metadata?: { SERVER_ONLY?: boolean; allowedMediaTypes?: string[] };
+    };
   }
 
   /**
@@ -385,7 +408,9 @@ describe("IMP-3 / F-06: an impersonated session reaches only the allow-list", ()
    * instance — so an endpoint added by a Better Auth upgrade is covered here
    * without anyone having to name it.
    */
-  function mountedEndpoints(auth: TestAuth): Array<{ path: string; method: string }> {
+  function mountedEndpoints(
+    auth: TestAuth,
+  ): Array<{ path: string; method: string; form: boolean }> {
     return Object.values(auth.api as unknown as Record<string, EndpointShape>).flatMap(
       (endpoint) => {
         if (!endpoint.path || !endpoint.options || endpoint.options.metadata?.SERVER_ONLY) {
@@ -393,14 +418,39 @@ describe("IMP-3 / F-06: an impersonated session reaches only the allow-list", ()
         }
         if (isAdminPluginPath(endpoint.path)) return [];
         const method = endpoint.options.method;
-        return [{ path: endpoint.path, method: Array.isArray(method) ? method[0]! : method! }];
+        const accepted = endpoint.options.metadata?.allowedMediaTypes;
+        return [
+          {
+            path: endpoint.path,
+            method: Array.isArray(method) ? method[0]! : method!,
+            form: accepted !== undefined && !accepted.includes("application/json"),
+          },
+        ];
       },
     );
   }
 
   /** Calls an endpoint with an empty body: the hook runs before any validation. */
-  function callEmpty(auth: TestAuth, endpoint: { path: string; method: string }, cookie: string) {
+  function callEmpty(
+    auth: TestAuth,
+    endpoint: { path: string; method: string; form: boolean },
+    cookie: string,
+  ) {
     const route = endpoint.path.replace(/:[^/]+/g, "x");
+    if (endpoint.form && endpoint.method !== "GET") {
+      // The OAuth token endpoints take a form; JSON gets 415 from the router.
+      return auth.handler(
+        new Request(`${BASE_URL}/api/auth${route}`, {
+          method: endpoint.method,
+          headers: {
+            "content-type": "application/x-www-form-urlencoded",
+            origin: BASE_URL,
+            cookie,
+          },
+          body: "",
+        }),
+      );
+    }
     return endpoint.method === "GET"
       ? httpGet(auth, route, cookie)
       : httpPost(auth, route, cookie, {});
@@ -663,7 +713,7 @@ describe("wiring: src/lib/auth.ts installs the guard and the shared plugin optio
   });
 
   it("passes AUTH_DISABLED_PATHS as disabledPaths (F-06)", () => {
-    expect(authSource).toMatch(/disabledPaths:\s*\[\.\.\.AUTH_DISABLED_PATHS\]/);
+    expect(authSource).toMatch(/disabledPaths:\s*\[\s*\.\.\.AUTH_DISABLED_PATHS,/);
   });
 
   it("the impersonation allow-list is exactly /get-session and /sign-out, matched exactly", () => {

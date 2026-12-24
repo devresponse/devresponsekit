@@ -96,6 +96,15 @@ export const TABLE_GRANTS: Readonly<Record<string, readonly GrantablePrivilege[]
   account: FULL_DML,
   verification: FULL_DML,
   rateLimit: FULL_DML,
+  // The jwt and oauth-provider plugins' tables (ADR-0004).
+  jwks: FULL_DML,
+  oauthAccessToken: FULL_DML,
+  oauthClient: FULL_DML,
+  oauthClientAssertion: FULL_DML,
+  oauthClientResource: FULL_DML,
+  oauthConsent: FULL_DML,
+  oauthRefreshToken: FULL_DML,
+  oauthResource: FULL_DML,
 };
 
 /** A function the runtime role may EXECUTE: its name and argument types, as Postgres prints them. */

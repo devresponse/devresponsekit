@@ -226,6 +226,14 @@ export interface UserDataExport {
     createdAt: string | null;
     revokedAt: string | null;
   }>;
+  /** Outside apps the person approved to act for them (ADR-0004), without their tokens. */
+  connectedApps: Array<{
+    clientId: string;
+    name: string;
+    resources: string[];
+    scopes: string[];
+    approvedAt: string | null;
+  }>;
   /** Invitations addressed to one of the person's addresses, or accepted by them. */
   invitations: Array<{
     id: string;
@@ -251,6 +259,7 @@ export function exportCounts(doc: UserDataExport): Record<string, number> {
     sessions: doc.sessions.length,
     apiKeys: doc.apiKeys.length,
     oauthClients: doc.oauthClients.length,
+    connectedApps: doc.connectedApps.length,
     invitations: doc.invitations.length,
     auditEvents: doc.auditEvents.length,
   };

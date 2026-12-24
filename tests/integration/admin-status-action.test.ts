@@ -50,6 +50,11 @@ const revokeAllSessions = vi.fn();
 vi.mock("@/lib/admin/auth-admin.server", () => ({
   revokeAllBetterAuthUserSessions: (...args: unknown[]) => revokeAllSessions(...args),
 }));
+/** ADR-0004: ends the account's connected apps after the sessions. Real SQL: tests/db/oauth-provider.db.test.ts. */
+const disconnectAllApps = vi.fn();
+vi.mock("@/lib/oauth-provider/connected-apps.server", () => ({
+  disconnectAllApps: (...args: unknown[]) => disconnectAllApps(...args),
+}));
 
 function tableKey(t: unknown): string {
   return String(t).split(" ")[0] ?? "";
@@ -168,6 +173,8 @@ beforeEach(async () => {
   trxAccountCalls.length = 0;
   revokeAllSessions.mockReset();
   revokeAllSessions.mockResolvedValue({ success: true });
+  disconnectAllApps.mockReset();
+  disconnectAllApps.mockResolvedValue([]);
   ({ performAdminStatusChange } = await import("@/lib/admin-status.server"));
 });
 afterEach(() => vi.resetModules());
@@ -584,6 +591,16 @@ describe("performAdminStatusChange — ends the account's sessions (F-147)", () 
     expect(result).toEqual({ ok: true, status });
     expect(revokeAllSessions).toHaveBeenCalledTimes(1);
     expect(revokeAllSessions).toHaveBeenCalledWith(TARGET_BA);
+    // ADR-0004: the apps they approved renew access without a session.
+    expect(disconnectAllApps).toHaveBeenCalledTimes(1);
+    expect(disconnectAllApps).toHaveBeenCalledWith(
+      expect.objectContaining({
+        betterAuthUserId: TARGET_BA,
+        appUserId: TARGET_ID,
+        reason: "account_status",
+        actorBetterAuthUserId: ACTOR_ID,
+      }),
+    );
     // After the commit, not inside the transaction: a refused or rolled-back
     // change signs nobody out.
     expect(txCommitted).toHaveBeenCalledTimes(1);
@@ -623,6 +640,7 @@ describe("performAdminStatusChange — ends the account's sessions (F-147)", () 
   it.each(["admin.user.approved", "admin.user.reactivated"])("%s ends nothing", async (event) => {
     await expect(change("active", event)).resolves.toEqual({ ok: true, status: "active" });
     expect(revokeAllSessions).not.toHaveBeenCalled();
+    expect(disconnectAllApps).not.toHaveBeenCalled();
   });
 
   it("a refused change ends nothing (last superadmin, soft-deleted, stale version)", async () => {
@@ -651,6 +669,16 @@ describe("performAdminStatusChange — ends the account's sessions (F-147)", () 
       }),
     ).resolves.toMatchObject({ error: "precondition_failed" });
     expect(revokeAllSessions).not.toHaveBeenCalled();
+  });
+
+  it("reports apps that could not be disconnected like sessions that could not be ended", async () => {
+    const boom = new Error("adapter down");
+    disconnectAllApps.mockRejectedValue(boom);
+    await expect(change("blocked", "admin.user.blocked")).resolves.toEqual({
+      ok: false,
+      error: "auth_revoke_all_failed",
+      cause: boom,
+    });
   });
 
   it("a failed revocation keeps the status, audits both, and answers auth_revoke_all_failed", async () => {

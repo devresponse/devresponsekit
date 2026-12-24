@@ -151,6 +151,7 @@ const DOC = {
   sessions: [],
   apiKeys: [],
   oauthClients: [],
+  connectedApps: [],
   invitations: [],
   auditEvents: [{}],
   auditEventsTruncated: false,

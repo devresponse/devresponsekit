@@ -129,6 +129,12 @@ For a deployment running 2.0.0.
    healthy, `drk-deploy db:runtime-login --retire-except <the login it
    printed>`. Rollback: Vercel Instant Rollback
    ([docs/deployment.md §8.3](docs/deployment.md#83-pnpm-dbruntime-login-creating-rotating-and-adopting-a-login)).
+10. **Create the OAuth provider's tables before this build serves auth
+    (ADR-0004).** `pnpm db:auth:migrate` adds eight tables and changes none.
+    The migrate workflow and `drk-deploy` run it for you; by hand, run it
+    before the merge. They are needed even with the provider off: a password
+    reset, a block and the data export read them. The provider itself stays
+    off until you set `OAUTH_PROVIDER_ENABLED`.
 
 ### Security fixes the satellite forks must port
 
@@ -146,6 +152,16 @@ of 2.0.0's list below. Each entry names what to carry over.
 
 ### Added
 
+- **Apps a person approves, such as Claude and ChatGPT (ADR-0004).** With
+  `OAUTH_PROVIDER_ENABLED`, the kit is an OAuth 2.1 authorization server for
+  the services in `OAUTH_PROVIDER_RESOURCES`: an app sends the person to an
+  approval page, and gets a 15-minute access token and a rotating refresh
+  token for the one service they approved. **Account → Connected apps** lists
+  and disconnects them, in all eight languages. Every token re-checks the
+  account's status, ban and approval; a block, a suspension or a new password
+  ends every approval. Off by default. See
+  [docs/architecture.md](docs/architecture.md#adr-0004--apps-a-person-approves-the-oauth-provider)
+  and [docs/configuration.md](docs/configuration.md#apps-a-person-approves-oauth-provider).
 - **`drk-deploy db:runtime-login` (DEP4).** Moves production onto a new
   least-privilege login in one command, and rotates it the same way: checks
   the owner's direct URL against the database the serving deployment's schema

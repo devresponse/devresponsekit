@@ -94,7 +94,24 @@
     "invitedEmailLocked": "Locked to the address your invitation was sent to.",
     "emailVerifiedTitle": "Email verified",
     "emailVerifiedDescription": "Your email address has been confirmed. You can now sign in to your account.",
-    "proceedToLogin": "Proceed to sign in"
+    "proceedToLogin": "Proceed to sign in",
+    "connect": {
+      "title": "Connect {app}?",
+      "signedInAs": "You're signed in as {email}.",
+      "allows": "{app} will be able to use {service} for you:",
+      "staysConnected": "Keep this access until you disconnect it",
+      "appHost": "This app belongs to",
+      "returnsTo": "Your answer goes to",
+      "thisComputer": "This request comes from a program on this computer. Approve it only if you just started connecting that program yourself.",
+      "approve": "Approve",
+      "cancel": "Cancel",
+      "manage": "You can disconnect it at any time in your account, under Connected apps.",
+      "expired": "This request has expired. Go back to the app and connect again.",
+      "failed": "Your answer could not be saved. Please try again.",
+      "invalidTitle": "This request can't be used",
+      "invalidBody": "It is incomplete or out of date. Go back to the app and connect again.",
+      "backToApp": "Go to the dashboard"
+    }
   },
   "public": {
     "hero": {
@@ -1441,7 +1458,8 @@
     "token_expired": "The sign-in link has expired.",
     "token_already_used": "The sign-in link has already been used.",
     "payload_too_large": "The request is too large.",
-    "session_establishment_failed": "Sign-in could not be completed."
+    "session_establishment_failed": "Sign-in could not be completed.",
+    "approval_expired": "This request has expired. Go back to the app and connect again."
   },
   "account": {
     "appTitle": "Account",
@@ -1467,6 +1485,10 @@
       "apiKeys": {
         "title": "API keys",
         "description": "Create and manage personal API keys for programmatic access to your account."
+      },
+      "connectedApps": {
+        "title": "Connected apps",
+        "description": "Apps you allowed to act for you."
       }
     },
     "fields": {
@@ -1602,6 +1624,15 @@
         "error": "Could not create the key.",
         "invalidScope": "You can’t grant these scopes: {scopes}"
       }
+    },
+    "connectedApps": {
+      "empty": "You haven't connected any apps.",
+      "approved": "Approved {value}",
+      "disconnect": "Disconnect",
+      "disconnectNamed": "Disconnect {app}",
+      "confirmTitle": "Disconnect {app}?",
+      "confirmBody": "It loses access to your account within 15 minutes. To use it again, connect it again from the app.",
+      "disconnectError": "Could not disconnect the app. Please try again."
     }
   },
   "docs": {

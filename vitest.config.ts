@@ -2,7 +2,6 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
-import tsconfigPaths from "vite-tsconfig-paths";
 
 /**
  * A literal path as a coverage-threshold glob. To picomatch `[id]` is a
@@ -195,12 +194,15 @@ const routeFloors = Object.fromEntries(
  * and `next build` write for Next's own needs.
  */
 export default defineConfig({
-  plugins: [tsconfigPaths()],
   oxc: {
     jsx: { runtime: "automatic" },
   },
   resolve: {
     alias: {
+      // tsconfig's `@/*`, spelled out: Vite's own `resolve.tsconfigPaths` skips
+      // files outside tsconfig's `include`, whose `**` never enters a dot
+      // directory, so the `src/app/.well-known` routes would not resolve.
+      "@": new URL("./src", import.meta.url).pathname,
       // `server-only` is a Next.js runtime guard; under Vitest we
       // stub it out so we can unit-test pure helpers that live in
       // `*.server.ts` files.
@@ -227,7 +229,7 @@ export default defineConfig({
     // tests/db/** are DB-backed (live Postgres) and run via vitest.db.config.ts
     // (`pnpm test:db`), not in this mocked-DB default run.
     exclude: ["tests/e2e/**", "tests/accessibility/**", "tests/db/**", "node_modules/**"],
-    // Process-isolated forks (Vitest 4 default; pinned for clarity).
+    // Process-isolated forks (Vitest 5 default; pinned for clarity).
     pool: "forks",
     // --- Flaky-runner fix ---
     //

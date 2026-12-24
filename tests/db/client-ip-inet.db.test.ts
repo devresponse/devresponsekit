@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { sql } from "kysely";
 import { db, pgPool } from "@/db/database";
 import { auditEvent } from "@/lib/audit.server";

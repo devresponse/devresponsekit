@@ -20,14 +20,14 @@
     "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\" README.md package.json"
   },
   "dependencies": {
-    "@vercel/sdk": "1.28.74",
+    "@vercel/sdk": "1.28.81",
     "commander": "15.1.0",
-    "vercel": "63.0.1"
+    "vercel": "69.10.0"
   },
   "devDependencies": {
-    "@types/node": "26.6.11",
-    "prettier": "3.10.2",
-    "typescript": "7.0.2"
+    "@types/node": "26.6.12",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2"
   },
   "pnpm": {
     "overrides": {
@@ -42,14 +42,12 @@
       "undici": "^6.29.1",
       "zod@4": "^4.6.7",
       "cross-spawn@7": "^7.1.1",
-      "ws@8": "^8.23.0"
+      "ws@8": "^8.23.0",
+      "semver@7": "^7.8.6"
     },
     "auditConfig": {
       "//": "Allowlist for `pnpm --dir vercel-cli audit --audit-level high`. Each muted advisory arrives only through code drk-deploy never executes — see SECURITY.md ('Dependency advisory allowlist') for the row, rationale and review-by date. Drop entries when the upstream fix lands.",
-      "ignoreGhsas": [
-        "GHSA-vfj7-8cjw-p6xm",
-        "GHSA-mrhx-c7xc-m3w5"
-      ]
+      "ignoreGhsas": []
     }
   }
 }

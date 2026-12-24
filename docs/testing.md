@@ -54,7 +54,7 @@ The `browser` job in [`ci.yml`](../.github/workflows/ci.yml) turns on what these
 
 ## 2. Frameworks
 
-- **Vitest 4** — unit/component/integration/security; coverage via `@vitest/coverage-v8`.
+- **Vitest 5** — unit/component/integration/security; coverage via `@vitest/coverage-v8`.
 - **Testing Library** (`@testing-library/react`, `user-event`, `jest-dom`) for component tests in **jsdom**.
 - **Playwright** + **axe-core** for browser e2e and accessibility.
 - **MSW** and **supertest** are available for HTTP mocking/assertions.

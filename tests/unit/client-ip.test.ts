@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { isIP } from "node:net";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type { BetterAuthOptions } from "better-auth";
 import { getIP } from "better-auth/api";
 import {

@@ -9,19 +9,14 @@ import { describe, expect, it } from "vitest";
  *
  * `header.getContext`, `row.getVisibleCells`, `cell.getContext` and friends are
  * methods. Detaching one (`renderHeader(h.column.columnDef, h.getContext, …)`)
- * drops `this`. Under the pinned v8 that happens to work, because v8 closes
- * over the owning object when it builds each header/row/cell — but that is an
- * implementation detail, not a contract. v9 installs the same accessors as
- * memoized PROTOTYPE methods that read private state off `this`, so a detached
- * reference throws `TypeError: Cannot read properties of undefined` during
- * render.
+ * drops `this`. v9 installs these accessors as memoized PROTOTYPE methods that
+ * read private state off `this`, so a detached reference throws
+ * `TypeError: Cannot read properties of undefined` during render.
  *
- * The reason this is a source scan and not a behavioural test: on the pinned
- * version the detached form renders correctly, so no runtime assertion can
- * distinguish it. The hazard is invisible to `tsc` as well — the detached
- * method satisfies the `() => HeaderContext` parameter type exactly. A source
- * invariant is therefore the only thing that can hold the line, and it is
- * cheap. `tests/component/administrator-data-grid.test.tsx` pins that the
+ * The hazard is invisible to `tsc`: the detached method satisfies the
+ * `() => HeaderContext` parameter type exactly. The suites that render the grid
+ * catch it only on the paths they render, so this source scan covers every call
+ * site, and it is cheap. `tests/component/administrator-data-grid.test.tsx` pins that the
  * context a header receives is USABLE; this pins that it stays bound.
  *
  * Scope is the grid directory rather than the whole tree because that is where
@@ -74,9 +69,8 @@ describe("Administrator grid: TanStack accessor methods stay bound", () => {
       expect(
         found,
         `${name}: found ${found.join(", ")} — a TanStack accessor passed as a bare ` +
-          `reference. Detaching the method drops \`this\`; it happens to work on the ` +
-          `pinned v8 but throws at render on v9, where these are memoized prototype ` +
-          `methods. Wrap it: \`() => h.getContext()\`.`,
+          `reference. Detaching the method drops \`this\`; it throws at ` +
+          `render, because these are memoized prototype methods. Wrap it: \`() => h.getContext()\`.`,
       ).toEqual([]);
     },
   );

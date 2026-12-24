@@ -20,10 +20,10 @@
 # optimization) use prebuilt glibc binaries. Digest-pinned for reproducibility
 # + supply-chain integrity; bump the tag AND digest together (see docs/docker.md
 # "Hardening"). Digest is the multi-arch index for `node:24-bookworm-slim`
-# (Node 24.21.0 per its NODE_VERSION). Dependabot's `docker` ecosystem (.github/dependabot.yml)
+# (created 2026-12-19). Dependabot's `docker` ecosystem (.github/dependabot.yml)
 # proposes digest bumps; keep BOTH stages on the same digest.
 # ─────────────────────────────────────────────────────────────────────
-FROM node:24-bookworm-slim@sha256:2fe369e969550cde8e867afc3fe370b260140cab4a23d467074295b42163d553 AS builder
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS builder
 
 ENV PNPM_HOME="/pnpm" \
     PATH="/pnpm:$PATH" \
@@ -79,7 +79,7 @@ RUN --mount=type=secret,id=sentry_auth_token,env=SENTRY_AUTH_TOKEN \
 # Stage 2 — runner: copy only the standalone server + static assets and
 # run as an unprivileged user.
 # ─────────────────────────────────────────────────────────────────────
-FROM node:24-bookworm-slim@sha256:2fe369e969550cde8e867afc3fe370b260140cab4a23d467074295b42163d553 AS runner
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS runner
 
 ENV NODE_ENV="production" \
     NEXT_TELEMETRY_DISABLED="1" \
@@ -109,11 +109,15 @@ WORKDIR /app
 # mount, util-linux and util-linux-extra, and glibc 2.36-9+deb12u15
 # (CVE-2026-136270, privilege escalation in AT_SECURE programs), as libc6 and
 # libc-bin.
+#
+# And for the one trivy found on 2026-12-21: login and passwd
+# 1:4.13+dfsg1-1+deb12u2 (CVE-2026-150246, a symlink race in shadow-utils that
+# leads to local privilege escalation).
 RUN apt-get update \
  && apt-get install --no-install-recommends -y \
       libpcre2-8-0 apt libpam-modules libzstd1 perl-base zlib1g \
       bsdutils libblkid1 libmount1 libsmartcols1 libuuid1 mount util-linux \
-      util-linux-extra libc6 libc-bin \
+      util-linux-extra libc6 libc-bin login passwd \
  && rm -rf /var/lib/apt/lists/*
 
 # Non-root runtime user.

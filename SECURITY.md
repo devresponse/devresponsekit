@@ -131,10 +131,8 @@ when any lockfile's list mutes a GHSA that has no row.
 
 | GHSA | Lockfile | Package | Severity | Why it is not reachable | Review by |
 | --- | --- | --- | --- | --- | --- |
-| `GHSA-vfj7-8cjw-p6xm` | `pnpm-lock.yaml` | `braces@3.0.3` | high | Stack-exhaustion DoS on deeply nested patterns; **no fixed release exists** (patched range `<0.0.0`, `braces` latest is 3.0.3), so no floor can close it. `pnpm why braces` shows it arriving only via devDependencies (`eslint-config-next > @next/eslint-plugin-next > fast-glob > micromatch`, and `kysely-codegen > micromatch`): lint and type generation, never imported by `src/` and absent from the standalone runtime image. Added 2026-10-05. | 2026-11-05 |
-| `GHSA-c475-qrg2-pj4r` | `pnpm-lock.yaml` | `basic-ftp@5.3.1` | high | Quadratic-time CPU DoS in `Client.list()`'s directory-listing parser. Fixed only in 6.2.1+, and its sole consumer, `get-uri` (latest 8.0.1), declares `^5.3.1`, so a floor would cross a major behind it (the override-floor rule below forbids that); no 5.x fix exists. `pnpm why get-uri` shows it arriving only via `@openapitools/openapi-generator-cli > proxy-agent > pac-proxy-agent > get-uri` — the dev-only SDK generator (`sdk:admin:generate`), which never fetches an `ftp:` URL and is never imported by `src/`. Added 2026-10-05. | 2026-11-05 |
-| `GHSA-vfj7-8cjw-p6xm` | `vercel-cli/pnpm-lock.yaml` | `braces@3.0.3` | high | Same advisory, no fixed release. `pnpm --dir vercel-cli why braces` shows it arriving only via `vercel > @vercel/{backends,node,express,hono,remix-builder,static-build,…} > ts-morph > @ts-morph/common > fast-glob > micromatch`: the framework adapters a Next.js deployment installs and never runs (the model case below). `@vercel/next` does not depend on it, and `drk-deploy`'s own source imports none of the chain. Added 2026-10-05. | 2026-11-05 |
-| `GHSA-mrhx-c7xc-m3w5` | `vercel-cli/pnpm-lock.yaml` | `zod@3.22.4` | high | Memory exhaustion while validating oversized input. Patched only in 4.6.6+, so the 3.x copy has no in-major fix, and a floor from 3 to 4 would break the schemas of the packages that pin it. `pnpm --dir vercel-cli why zod` shows the 3.x copy arriving only via `vercel > @vercel/{backends,express,hono,python-analysis}`: the framework adapters a Next.js deployment installs and never runs (the model case below). The 4.x copies are floored to `^4.6.7` instead. Added 2026-12-09. | 2027-01-09 |
+
+Both lists are empty since 2026-12-24, so nothing is muted.
 
 To re-verify reachability for a future entry:
 
@@ -179,7 +177,7 @@ ships a release that satisfies the floor on its own; the override can then go.
 | `jsdom>undici` | `^8.12.4` | `GHSA-4cwx-7wf7-3272` (high); raised 2026-12-09 for the TLS 1.2 denial of service, TLS certificate validation bypass, unhandled-error denial of service and cache poisoning advisories (high, patched in 8.12.2). `jsdom@30` declares `undici@^8.9.0` (its network stack needs undici 8 — forcing 7.x hangs XHR/`fromURL`); the floor dedupes with the direct dev pin. | Dev (jsdom test environment). The direct dev `undici` is pinned `8.12.4` separately. | 2027-01-09 |
 | `dompurify` | `^3.5.1` | `GHSA-cmwh-pvxp-8882`, `GHSA-55q2-fjhq-7xh7` (moderate), `GHSA-c2j3-45gr-mqc4` (low); raised 2026-12-09 for the high `SAFE_FOR_TEMPLATES` bypass through nested `<form>` (patched in 3.5.0). Kept equal to the direct dependency's declaration, so the lockfile cannot hold an older copy. | Runtime (`mermaid` on the in-app docs renderer, also a direct dependency). | 2026-12-01 |
 | `postcss` | `^8.5.28` | `GHSA-r28c-9q8g-f849` (high, `sourceMappingURL` path traversal), `GHSA-fxqj-rqcc-2cmp` (moderate); pulls `nanoid@^3.3.18` (`GHSA-28wg-ghj8-5hjv`, `GHSA-2v37-7h3g-55p8`, high). `next` pins `postcss@8.4.31`. Raised to the direct dev pin `8.5.28`. | Build (Next.js + Tailwind), validated by `pnpm build`. | 2026-12-01 |
-| `@babel/core` | `^7.29.6` | Dependabot alert #4. | Dev (Stryker instrumenter). | 2026-12-01 |
+| `@babel/core@7` | `^7.29.6` | Dependabot alert #4. Scoped to major 7 on 2026-12-24: Stryker 10 needs Babel 8, and the unscoped floor forced it back to 7. | Build/dev (the 7.x copies). | 2026-12-01 |
 | `esbuild` | `^0.28.1` | Dependabot alert #3; `vite` declares `^0.27.0`. | Dev (vitest), validated by `pnpm test:coverage`. | 2026-12-01 |
 | `next>sharp` | `^0.35.0` | `GHSA-f88m-g3jw-g9cj` (high — libvips CVE-2026-33327/33328/35590/35591). `next@16.2.x` declares `sharp@^0.34.5` as an optional dependency. | **Runtime** (`next/image` optimisation in the standalone server). Validated by `pnpm build` + the Trivy image scan. | 2026-12-01 |
 | `js-yaml@3` | `^3.15.2` | `GHSA-52cp-r559-cp3m`, `GHSA-5p4m-2wfm-xmqj` (high — merge-key / `!!omap` quadratic CPU), `GHSA-h67p-54hq-rp68` (moderate). `gray-matter` declares `^3.13.1`, which 3.15.x satisfies. | **Runtime** (`gray-matter` docs frontmatter — repo-authored input only). Pinned by `tests/unit/docs-frontmatter.test.ts`. | 2026-12-01 |
@@ -195,6 +193,8 @@ ships a release that satisfies the floor on its own; the override can then go.
 | `shell-quote` | `^1.11.0` | `GHSA-pqg4-j6r4-53mv` (critical — `quote()` command injection through a line terminator). Added 2026-12-09. | Dev (`@openapitools/openapi-generator-cli` → `concurrently`). | 2027-01-09 |
 | `follow-redirects` | `^1.16.2` | Three advisories (high) on credential-header stripping across redirects, patched in 1.16.1 and 1.16.2. Added 2026-12-09. | Dev (`@openapitools/openapi-generator-cli` → `axios`). | 2027-01-09 |
 | `cross-spawn@7` | `^7.1.1` | Three advisories, worst critical (command and argument injection on Windows when spawning batch files), patched in 7.1.0 and 7.1.1. Added 2026-12-09. | Dev (`@stryker-mutator/core` → `execa`, and other tooling). | 2027-01-09 |
+| `@tailwindcss/typography>postcss-selector-parser` | `^6.1.6` | `GHSA-rj75-hqrm-r3gf`, `GHSA-67xj-gfww-g738` (moderate, quadratic selector parsing). `@tailwindcss/typography` pins `6.0.10` exactly. Added 2026-12-24. | Build (Tailwind), validated by `pnpm build`. | 2027-01-24 |
+| `terser@5` | `^5.51.3` | `GHSA-6jpm-p5cq-9q44` (moderate, input source-map contents leak into the output). Added 2026-12-24. | Build/dev (`terser-webpack-plugin` under `@sentry/bundler-plugins`, and `vite`). | 2027-01-24 |
 
 To confirm a floor took effect: `pnpm why <pkg>` must show a single resolved
 version at or above the floor for every parent the row names, and
@@ -203,6 +203,19 @@ advisories at every level after the 2026-09-04 sweep).
 
 ### Cleared
 
+- **2026-12-24 dependency update.** `parse5` (`GHSA-wp8c-jm64-5g84`),
+  `es-toolkit` (`GHSA-mc5p-3gj7-h877`) and `axios` (`GHSA-6746-99mh-37fc`), all
+  high, had turned the required `Dependency audit` red. Each parent's declared
+  range already allowed the fix, so the lockfile was re-resolved and no override
+  was added; the floors in `tests/unit/dependency-governance.test.ts` hold them.
+  Still reported, below the gate: two moderate `minimatch` advisories
+  (`GHSA-g3hv-75wg-m249`, `GHSA-c859-jr93-m5j4`), patched only in 11.x, under
+  Stryker (dev) and, in `vercel-cli/`, `@vercel/python-analysis`.
+  The four mutes (`braces` in both lockfiles, `basic-ftp`, `zod@3`) were
+  dropped: with both allowlists emptied, `pnpm audit` reports none
+  of them. `basic-ftp` and `zod@3` left the trees; `braces@3.0.3` is still
+  installed (lint and unused framework adapters), but its advisory no longer
+  matches it.
 - **2026-09 dependency sweep (review #8, #9, #26, #114).** Both required
   supply-chain gates (`Dependency audit` and `trivy`) had gone red on `main`
   with 28 high advisories across `next@16.2.10` (4 GHSAs incl.

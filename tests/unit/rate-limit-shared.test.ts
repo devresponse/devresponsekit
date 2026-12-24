@@ -87,8 +87,12 @@ function answer(
   };
 }
 
+/**
+ * The limiter's own upserts. Matched by table, because a denial also writes an
+ * audit row without awaiting it, and that insert can land during the NEXT test.
+ */
 function consumeCalls() {
-  return script.calls.filter((c) => c.sql.includes("insert into"));
+  return script.calls.filter((c) => /insert into "?app_rate_limits\b/.test(c.sql));
 }
 
 let mod: typeof SharedModule;

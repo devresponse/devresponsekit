@@ -56,7 +56,14 @@ export function MetricBarChart({
     <figure className="m-0">
       <div aria-hidden="true" className="h-56 w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
+          {/* recharts 3 makes the SVG focusable by default (`accessibilityLayer`),
+              which must not happen inside `aria-hidden`; the table below is the
+              accessible form. */}
+          <BarChart
+            accessibilityLayer={false}
+            data={data}
+            margin={{ top: 8, right: 8, bottom: 0, left: -16 }}
+          >
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
             <XAxis
               dataKey="label"

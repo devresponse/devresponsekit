@@ -376,7 +376,7 @@ see Part 1 §3._
 
 **`pnpm install` fails or uses the wrong pnpm.** Enable Corepack so the pinned
 version is used: `corepack enable`, then `pnpm install`. The project pins
-`pnpm@10.33.2`.
+`pnpm@10.34.10`.
 
 **`pnpm install` integrity/lockfile errors.** Use `pnpm install --frozen-lockfile`
 (as CI does). If the lockfile is genuinely out of date, update dependencies in a

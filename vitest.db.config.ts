@@ -1,6 +1,5 @@
 import "dotenv/config";
 import { defineConfig } from "vitest/config";
-import tsconfigPaths from "vite-tsconfig-paths";
 // With the extension, because Vite's planned native config loader resolves
 // imports as Node does and warns about an extensionless one on every run
 // (tsconfig's allowImportingTsExtensions lets tsc accept it).
@@ -48,9 +47,12 @@ if (target.source === "DATABASE_TEST_URL") {
 }
 
 export default defineConfig({
-  plugins: [tsconfigPaths()],
   resolve: {
     alias: {
+      // tsconfig's `@/*`, spelled out: Vite's own `resolve.tsconfigPaths` skips
+      // files outside tsconfig's `include`, whose `**` never enters a dot
+      // directory, so the `src/app/.well-known` routes would not resolve.
+      "@": new URL("./src", import.meta.url).pathname,
       "server-only": new URL("./tests/setup/server-only-shim.ts", import.meta.url).pathname,
     },
   },

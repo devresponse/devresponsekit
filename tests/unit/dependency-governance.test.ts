@@ -237,6 +237,12 @@ describe("dependency governance: lockfile floors from the 2026-09 sweep", () => 
     ["js-yaml", 3, "3.15.2"], // GHSA-52cp-r559-cp3m, GHSA-5p4m-2wfm-xmqj, GHSA-h67p-54hq-rp68
     ["js-yaml", 4, "4.3.1"],
     ["dompurify", undefined, "3.4.13"], // GHSA-55q2-fjhq-7xh7
+    // The 2026-12-24 update: fixed by re-resolving inside each parent's own
+    // range, so no override holds these and this floor is what keeps them.
+    ["parse5", undefined, "8.1.1"], // GHSA-wp8c-jm64-5g84
+    ["es-toolkit", undefined, "1.53.1"], // GHSA-mc5p-3gj7-h877
+    ["axios", undefined, "1.22.0"], // GHSA-6746-99mh-37fc, GHSA-26pv-57r2-4g6r
+    ["postcss-selector-parser", 6, "6.1.6"], // GHSA-rj75-hqrm-r3gf, GHSA-67xj-gfww-g738
     ["qs", undefined, "6.16.0"], // GHSA-x5fp-wj9c-mxmx, GHSA-4mjr-xmp4-gh2g
   ];
 

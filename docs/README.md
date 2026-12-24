@@ -100,8 +100,8 @@ flowchart LR
 | UI | Tailwind CSS 4 + shadcn/ui (Radix UI, cmdk) |
 | Validation | Zod 4 |
 | Observability | Sentry (`@sentry/nextjs`, opt-in) + Prometheus metrics (`@prometheus-io/client`, opt-in) |
-| Package manager | pnpm 10.33.2 |
-| Tests | Vitest 4 (unit/component/integration/security) + Playwright (e2e + accessibility) |
+| Package manager | pnpm 10.34.10 |
+| Tests | Vitest 5 (unit/component/integration/security) + Playwright (e2e + accessibility) |
 
 > Versions reflect `package.json` at the time of writing. See [Configuration](./configuration.md) for the authoritative runtime requirements.
 

@@ -16,7 +16,7 @@ _Audience: developers joining the codebase. Get it running, learn the layout, an
 | Tool | Version | Notes |
 | --- | --- | --- |
 | **Node.js** | 24.x | Pinned via `.nvmrc` (`24`) and `package.json` `engines` (`node 24.x`, `pnpm >=10`); CI, the Docker image and Vercel all run Node 24 — keep them on the same major. `engines.node` names the exact major on purpose: an open range (`>=24`) would let Vercel move production to a newer major on its own (a Node-24-only failure inside the Next runtime once passed every check on Node 22 CI, see #400). |
-| **pnpm** | 10.33.2 | Pinned via `package.json` → `packageManager`, **with the release's `+sha512.…` integrity hash** (review #226) — Corepack verifies the tarball before running it. Enable with `corepack enable`; change the version only with `corepack use pnpm@<version>`, which rewrites the hash too. |
+| **pnpm** | 10.34.10 | Pinned via `package.json` → `packageManager`, **with the release's `+sha512.…` integrity hash** (review #226) — Corepack verifies the tarball before running it. Enable with `corepack enable`; change the version only with `corepack use pnpm@<version>`, which rewrites the hash too. |
 | **Docker** | recent | Only used to run PostgreSQL locally. A managed Postgres works too. |
 | **PostgreSQL** | 17 | The local Docker image is `pgvector/pgvector:pg17`. |
 | **openssl** (or any CSPRNG) | — | For generating secrets. |
@@ -257,7 +257,7 @@ To debug cross-subdomain SSO (or any multi-app flow) on one machine, use the **s
 
 | Symptom | Likely cause / fix |
 | --- | --- |
-| `pnpm install` fails on version | Run `corepack enable` so the pinned pnpm 10.33.2 is used. |
+| `pnpm install` fails on version | Run `corepack enable` so the pinned pnpm 10.34.10 is used. |
 | App can't reach the database | Is `pnpm db:up` running? Is the port `5444` (not 5432)? Check `DATABASE_URL`. |
 | Boot error about a secret/JWK | `BETTER_AUTH_SECRET` unset, `API_JWT_ENABLED=1` without `API_JWT_PRIVATE_KEY`, or an Ed25519 key (`SSO_HANDOFF_*` / `API_JWT_*`, previous keys included) that cannot be used: the schema checks each one's shape and the Node boot hook imports it, so a truncated value, a stray quote or a mismatched `x` fails here. The error names the variable and the rule. |
 | Boot error about a URL | An origin-valued variable (`BETTER_AUTH_URL`, `SSO_HANDOFF_ISSUER`, `ADMIN_TRUSTED_ORIGINS`, …) is not an http(s) origin, or `COOKIE_DOMAIN` does not cover `BETTER_AUTH_URL`. `http://localhost:3000` is always fine; see [Configuration §1](./configuration.md#1-how-configuration-is-loaded). |

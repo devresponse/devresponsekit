@@ -1,4 +1,5 @@
 import { Vercel } from "@vercel/sdk";
+import { ResponseValidationError } from "@vercel/sdk/models/responsevalidationerror.js";
 import type { EnvTarget } from "./env-spec.js";
 import { deploymentEventTexts } from "./gate-target.js";
 import { CliError } from "./log.js";
@@ -216,6 +217,16 @@ export class VercelClient {
     try {
       result = (await this.sdk.projects.filterProjectEnvs(this.scope({ idOrName }))) as typeof result;
     } catch (err) {
+      // The SDK validates the answer first, so a shape outside its union never
+      // reaches `incompleteListing`. It gets the same refusal.
+      if (err instanceof ResponseValidationError) {
+        throw new CliError(
+          `Could not list environment variables for \`${idOrName}\`: the API answered in a shape @vercel/sdk does not accept.`,
+          {
+            hint: "Nothing was read as missing, and nothing was written. Most likely the API changed: update @vercel/sdk.",
+          },
+        );
+      }
       throw asCliError(err, `Could not list environment variables for \`${idOrName}\``);
     }
     const incomplete = incompleteListing(result);

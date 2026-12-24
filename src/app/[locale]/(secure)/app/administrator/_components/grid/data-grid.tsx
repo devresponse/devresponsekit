@@ -2,10 +2,12 @@
 
 import {
   flexRender,
-  getCoreRowModel,
-  useReactTable,
+  rowSortingFeature,
+  tableFeatures,
+  useTable,
   type ColumnDef,
   type HeaderContext,
+  type RowData,
 } from "@tanstack/react-table";
 import { useTranslations } from "next-intl";
 import { useCallback, useMemo, type ReactNode } from "react";
@@ -34,11 +36,22 @@ import {
 } from "./use-grid-state";
 
 /**
+ * The table features this grid registers. v9 ships none by default, and an
+ * unregistered feature's column options do not exist: `rowSortingFeature` is
+ * here for the per-column `enableSorting` flag alone. Sorting, filtering and
+ * pagination all happen on the server through URL state, so no row model is
+ * registered. The `useTable` option is called `features`; a misspelt key is
+ * ignored without an error.
+ */
+const gridFeatures = tableFeatures({ rowSortingFeature });
+type GridFeatures = typeof gridFeatures;
+
+/**
  * The column shape every Administrator grid declares.
  *
  * This alias is the ONLY place the TanStack column type is named outside this
  * file. That is deliberate: the library's generic signature is not stable
- * across majors. v9 prepends a `TFeatures` parameter, so a written-out
+ * across majors. v9 prepended a `TFeatures` parameter, so a v8-style
  * `ColumnDef<Row, unknown>` silently rebinds `TFeatures = Row, TData = unknown`
  * and every `row.original` downstream collapses to `unknown`. Spelled out in
  * each grid that is an 18-file diff for every such change, forever; behind this
@@ -49,7 +62,7 @@ import {
  * alongside {@link DataGrid} from this module, so a grid file needs no direct
  * dependency on the table library at all.
  */
-export type GridColumnDef<TItem> = ColumnDef<TItem, unknown>;
+export type GridColumnDef<TItem extends RowData> = ColumnDef<GridFeatures, TItem, unknown>;
 
 /**
  * DataGrid
@@ -64,7 +77,7 @@ export type GridColumnDef<TItem> = ColumnDef<TItem, unknown>;
  * URL-backed sort state. Opt out per-column with `enableSorting:
  * false` (used by row-action columns).
  */
-export interface DataGridProps<TItem> {
+export interface DataGridProps<TItem extends RowData> {
   /** Stable name emitted as the root `data-grid` attribute (`administrator.users`, etc.). */
   name: string;
   /** API endpoint; receives URL state appended as query string. */
@@ -122,7 +135,7 @@ export interface DataGridProps<TItem> {
 
 const EMPTY_OPTIONS: UseGridStateOptions = {};
 
-export function DataGrid<TItem>(props: DataGridProps<TItem>) {
+export function DataGrid<TItem extends RowData>(props: DataGridProps<TItem>) {
   const t = useTranslations("administrator.grid");
   const options = props.options ?? EMPTY_OPTIONS;
   const { state, setPage, setPageSize, setSort, setSearch, setFilter } = useGridState(options);
@@ -148,14 +161,11 @@ export function DataGrid<TItem>(props: DataGridProps<TItem>) {
     [selectionColumn, props.columns],
   );
 
-  const table = useReactTable({
+  const table = useTable<GridFeatures, TItem>({
+    features: gridFeatures,
     data: items,
     columns: tableColumns,
-    getCoreRowModel: getCoreRowModel(),
-    manualPagination: true,
     manualSorting: true,
-    manualFiltering: true,
-    pageCount: totalPages,
   });
 
   const onSortToggle = useCallback(
@@ -278,14 +288,10 @@ export function DataGrid<TItem>(props: DataGridProps<TItem>) {
                             h.column.columnDef,
                             // Invoked ON the header rather than passed as a bare
                             // reference: `getContext` is a method, and detaching
-                            // it drops `this`. It survives today only because v8
-                            // closes over the header when it builds each object
-                            // — an implementation detail, not a contract. v9
-                            // installs these as memoized PROTOTYPE methods that
-                            // read private state off `this`, so the detached
-                            // form throws during render while typecheck stays
-                            // green. The cell path below always invoked it
-                            // properly; this makes the two consistent.
+                            // it drops `this`. The library installs these as
+                            // memoized PROTOTYPE methods that read private state
+                            // off `this`, so the detached form throws during
+                            // render while typecheck stays green.
                             () => h.getContext(),
                             state,
                             onSortToggle,
@@ -298,7 +304,7 @@ export function DataGrid<TItem>(props: DataGridProps<TItem>) {
             <TableBody>
               {table.getRowModel().rows.map((row, rowIndex) => (
                 <TableRow key={row.id} aria-rowindex={firstBodyRowIndex + rowIndex}>
-                  {row.getVisibleCells().map((cell) => (
+                  {row.getAllCells().map((cell) => (
                     <TableCell
                       key={cell.id}
                       className={cn("px-3 py-1.5 text-sm", cell.column.id === "__select" && "w-9")}
@@ -332,7 +338,7 @@ export function DataGrid<TItem>(props: DataGridProps<TItem>) {
  * the attribute — putting it on the inner button is invalid per
  * jsx-a11y). `undefined` = column not sortable, attribute omitted.
  */
-function ariaSortFor<TItem>(
+function ariaSortFor<TItem extends RowData>(
   columnDef: GridColumnDef<TItem>,
   state: GridState,
 ): "ascending" | "descending" | "none" | undefined {
@@ -357,9 +363,9 @@ function ariaSortFor<TItem>(
  *      synthetic cells) are not sortable.
  * The selection column is always rendered raw.
  */
-function renderSortableHeader<TItem>(
+function renderSortableHeader<TItem extends RowData>(
   columnDef: GridColumnDef<TItem>,
-  getContext: () => HeaderContext<TItem, unknown>,
+  getContext: () => HeaderContext<GridFeatures, TItem, unknown>,
   state: GridState,
   onToggle: (field: string, next: ColumnSortDirection) => void,
 ): ReactNode {
@@ -397,7 +403,7 @@ function renderSortableHeader<TItem>(
  * back to "page" so explicit toggles never accidentally extend the
  * "select all matching" intent.
  */
-function buildSelectionColumn<TItem>(
+function buildSelectionColumn<TItem extends RowData>(
   selection: UseGridSelectionResult,
   getRowId: (item: TItem) => string,
   items: TItem[],

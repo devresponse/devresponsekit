@@ -2,7 +2,7 @@
 import type * as NextNavigation from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
 import { localeSwitchHref, useSwitchLocale } from "@/components/i18n/use-switch-locale";

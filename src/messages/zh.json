@@ -94,7 +94,24 @@
     "invitedEmailLocked": "已锁定为受邀的电子邮件地址。",
     "emailVerifiedTitle": "邮箱已验证",
     "emailVerifiedDescription": "您的邮箱地址已确认。现在可以登录您的账户。",
-    "proceedToLogin": "前往登录"
+    "proceedToLogin": "前往登录",
+    "connect": {
+      "title": "连接 {app}？",
+      "signedInAs": "您当前登录的账户是 {email}。",
+      "allows": "{app} 将可以代表您使用 {service}：",
+      "staysConnected": "保留此访问权限，直到您断开连接",
+      "appHost": "此应用属于",
+      "returnsTo": "您的答复将发送到",
+      "thisComputer": "此请求来自本计算机上的一个程序。仅当您刚刚亲自开始连接该程序时才批准。",
+      "approve": "批准",
+      "cancel": "取消",
+      "manage": "您可以随时在账户的“已连接的应用”中断开连接。",
+      "expired": "此请求已过期。请返回应用重新连接。",
+      "failed": "无法保存您的答复。请重试。",
+      "invalidTitle": "此请求无法使用",
+      "invalidBody": "请求不完整或已过期。请返回应用重新连接。",
+      "backToApp": "前往仪表板"
+    }
   },
   "public": {
     "hero": {
@@ -1441,7 +1458,8 @@
     "token_expired": "登录链接已过期。",
     "token_already_used": "登录链接已被使用。",
     "payload_too_large": "请求过大。",
-    "session_establishment_failed": "无法完成登录。"
+    "session_establishment_failed": "无法完成登录。",
+    "approval_expired": "此请求已过期。请返回应用重新连接。"
   },
   "account": {
     "appTitle": "账户",
@@ -1467,6 +1485,10 @@
       "apiKeys": {
         "title": "API 密钥",
         "description": "创建和管理用于以编程方式访问您账户的个人 API 密钥。"
+      },
+      "connectedApps": {
+        "title": "已连接的应用",
+        "description": "您允许代表您执行操作的应用。"
       }
     },
     "fields": {
@@ -1602,6 +1624,15 @@
         "error": "无法创建该密钥。",
         "invalidScope": "您无法授予这些作用域：{scopes}"
       }
+    },
+    "connectedApps": {
+      "empty": "您尚未连接任何应用。",
+      "approved": "批准时间：{value}",
+      "disconnect": "断开连接",
+      "disconnectNamed": "断开 {app} 的连接",
+      "confirmTitle": "断开 {app} 的连接？",
+      "confirmBody": "它将在 15 分钟内失去对您账户的访问权限。如需再次使用，请从该应用重新连接。",
+      "disconnectError": "无法断开该应用的连接。请重试。"
     }
   },
   "docs": {

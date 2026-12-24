@@ -157,6 +157,7 @@ describe("export helpers (F-151)", () => {
       sessions: [{}],
       apiKeys: [],
       oauthClients: [],
+      connectedApps: [{}],
       invitations: [{}],
       auditEvents: [{}, {}, {}],
     } as unknown as UserDataExport;
@@ -169,6 +170,7 @@ describe("export helpers (F-151)", () => {
       sessions: 1,
       apiKeys: 0,
       oauthClients: 0,
+      connectedApps: 1,
       invitations: 1,
       auditEvents: 3,
     });

@@ -94,7 +94,24 @@
     "invitedEmailLocked": "Bloqueado en la dirección a la que se envió tu invitación.",
     "emailVerifiedTitle": "Correo verificado",
     "emailVerifiedDescription": "Tu dirección de correo ha sido confirmada. Ya puedes iniciar sesión en tu cuenta.",
-    "proceedToLogin": "Continuar al inicio de sesión"
+    "proceedToLogin": "Continuar al inicio de sesión",
+    "connect": {
+      "title": "¿Conectar {app}?",
+      "signedInAs": "Has iniciado sesión como {email}.",
+      "allows": "{app} podrá usar {service} en tu nombre:",
+      "staysConnected": "Conservar este acceso hasta que lo desconectes",
+      "appHost": "Esta aplicación pertenece a",
+      "returnsTo": "Tu respuesta se envía a",
+      "thisComputer": "Esta solicitud procede de un programa de este ordenador. Apruébala solo si acabas de empezar a conectar ese programa.",
+      "approve": "Aprobar",
+      "cancel": "Cancelar",
+      "manage": "Puedes desconectarla en cualquier momento en tu cuenta, en Aplicaciones conectadas.",
+      "expired": "Esta solicitud ha caducado. Vuelve a la aplicación y conéctala de nuevo.",
+      "failed": "No se pudo guardar tu respuesta. Inténtalo de nuevo.",
+      "invalidTitle": "Esta solicitud no se puede usar",
+      "invalidBody": "Está incompleta o ha caducado. Vuelve a la aplicación y conéctala de nuevo.",
+      "backToApp": "Ir al panel"
+    }
   },
   "public": {
     "hero": {
@@ -1441,7 +1458,8 @@
     "token_expired": "El enlace de inicio de sesión ha caducado.",
     "token_already_used": "El enlace de inicio de sesión ya se ha utilizado.",
     "payload_too_large": "La solicitud es demasiado grande.",
-    "session_establishment_failed": "No se pudo completar el inicio de sesión."
+    "session_establishment_failed": "No se pudo completar el inicio de sesión.",
+    "approval_expired": "Esta solicitud ha caducado. Vuelve a la aplicación y conéctala de nuevo."
   },
   "account": {
     "appTitle": "Cuenta",
@@ -1467,6 +1485,10 @@
       "apiKeys": {
         "title": "Claves API",
         "description": "Crea y gestiona claves API personales para el acceso programático a tu cuenta."
+      },
+      "connectedApps": {
+        "title": "Aplicaciones conectadas",
+        "description": "Aplicaciones a las que permitiste actuar en tu nombre."
       }
     },
     "fields": {
@@ -1602,6 +1624,15 @@
         "error": "No se pudo crear la clave.",
         "invalidScope": "No puedes conceder estos alcances: {scopes}"
       }
+    },
+    "connectedApps": {
+      "empty": "No has conectado ninguna aplicación.",
+      "approved": "Aprobada: {value}",
+      "disconnect": "Desconectar",
+      "disconnectNamed": "Desconectar {app}",
+      "confirmTitle": "¿Desconectar {app}?",
+      "confirmBody": "Perderá el acceso a tu cuenta en un plazo de 15 minutos. Para volver a usarla, conéctala de nuevo desde la aplicación.",
+      "disconnectError": "No se pudo desconectar la aplicación. Inténtalo de nuevo."
     }
   },
   "docs": {

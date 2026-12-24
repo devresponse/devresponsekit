@@ -64,6 +64,11 @@ const revokeActiveOauthClientsOf = vi.fn();
 vi.mock("@/lib/api-auth/oauth-clients.server", () => ({
   revokeActiveOauthClientsOf: (...a: unknown[]) => revokeActiveOauthClientsOf(...a),
 }));
+/** Ends the approvals of outside apps; its own SQL runs in tests/db/oauth-provider.db.test.ts. */
+const disconnectAllApps = vi.fn();
+vi.mock("@/lib/oauth-provider/connected-apps.server", () => ({
+  disconnectAllApps: (...a: unknown[]) => disconnectAllApps(...a),
+}));
 const auditEvent = vi.fn();
 vi.mock("@/lib/audit.server", () => ({ auditEvent: (...a: unknown[]) => auditEvent(...a) }));
 
@@ -94,6 +99,7 @@ beforeEach(async () => {
     state.events.push(`clients ${owner}`);
     return state.passes[pass++]?.clients ?? [];
   });
+  disconnectAllApps.mockReset().mockResolvedValue([]);
   auditEvent.mockReset().mockImplementation(async (arg: { metadata: Record<string, string> }) => {
     state.events.push(`audit ${arg.metadata.apiKeyId ?? arg.metadata.clientRowId}`);
   });
@@ -286,6 +292,34 @@ describe("revokeBearerCredentialsOf", () => {
     expect(state.lookups.map((q) => q.table)).toEqual(["app_users"]);
     expect(state.events).toEqual([]);
     expect(auditEvent).not.toHaveBeenCalled();
+  });
+
+  it("ends the account's connected apps last, once the keys are committed (ADR-0004)", async () => {
+    disconnectAllApps.mockImplementation(async () => {
+      state.events.push("disconnect");
+      return [];
+    });
+    await M.revokeBearerCredentialsOf({ ...reset, request, requestId: "r1" });
+
+    expect(disconnectAllApps).toHaveBeenCalledTimes(1);
+    expect(disconnectAllApps).toHaveBeenCalledWith({
+      betterAuthUserId: "ba-owner",
+      appUserId: "app-owner",
+      reason: "password_reset",
+      actorBetterAuthUserId: "ba-owner",
+      request,
+      requestId: "r1",
+    });
+    expect(state.events.at(-1)).toBe("disconnect");
+  });
+
+  it("disconnects nothing for an unprovisioned account, and reports a failure to", async () => {
+    disconnectAllApps.mockRejectedValue(new Error("db down"));
+    await expect(M.revokeBearerCredentialsOf(reset)).rejects.toThrow("db down");
+    disconnectAllApps.mockClear();
+    state.owner = undefined;
+    await M.revokeBearerCredentialsOf(reset);
+    expect(disconnectAllApps).not.toHaveBeenCalled();
   });
 
   it("never queries for an empty id", async () => {

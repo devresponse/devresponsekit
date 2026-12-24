@@ -58,6 +58,8 @@ const DIRECT_CALLERS: Record<string, string> = {
     "resolves the credential OWNER's context for the on-behalf rank bound (MACHINE-2), not the caller's session",
   "lib/voice/organization-lookup.server.ts":
     "resolves each MEMBER of the organization Voice looks up, bound to that organization; the caller is the platform client, never a cookie session",
+  "lib/oauth-provider/account-check.server.ts":
+    "token issue: resolves the person who approved an outside app (ADR-0004). A token request carries no cookie, and an impersonated session can approve nothing",
   "app/api/v1/auth/token/route.ts":
     "mint path: resolves the principal against the credential's bound org, never a cookie",
 };

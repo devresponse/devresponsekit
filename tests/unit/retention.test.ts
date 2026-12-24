@@ -41,6 +41,8 @@ const state = vi.hoisted(() => ({
   /** F-84: what the nonce prune deletes, and the WHERE it builds. */
   ssoNoncesDeleted: 0n as bigint,
   nonceWhere: [] as unknown[][],
+  /** ADR-0004: how many refresh tokens the prune deletes. */
+  oauthTokensDeleted: 0n as bigint,
 }));
 
 function deleteChain(table: string) {
@@ -99,13 +101,17 @@ function subqueryChain(table: string) {
 
 /**
  * Minimal Kysely-shaped executor: the audit prune sends a
- * `CompiledQuery.raw(...)` through `db.executeQuery`; nothing else does.
+ * `CompiledQuery.raw(...)` through `db.executeQuery`, and so does the prune
+ * of connected apps' refresh tokens; nothing else does.
  */
 const dbStub = {
   executeQuery: async (q: { sql: string; parameters: readonly unknown[] }) => {
     state.rawQueries.push(q.sql);
     state.rawParams.push([...q.parameters]);
     state.onStatement?.();
+    if (q.sql.includes('"oauthRefreshToken"')) {
+      return { rows: [], numAffectedRows: state.oauthTokensDeleted };
+    }
     const n = state.auditBatches ? (state.auditBatches.shift() ?? 0) : state.auditDeleted;
     return { rows: [{ n }] };
   },
@@ -335,18 +341,20 @@ describe("pruneAll", () => {
     state.outboxDeleted = 7n;
     state.outboxUpdated = 1n;
     state.ssoNoncesDeleted = 3n;
+    state.oauthTokensDeleted = 6n;
     expect(await mod.pruneAll()).toEqual({
       revocations: 2,
       auditEvents: 4,
       outbox: 7,
       staleOutboxFailed: 1,
       ssoNonces: 3,
+      oauthRefreshTokens: 6,
     });
   });
 
   it("hands its deadline to every batched loop (F-96)", async () => {
     // Past deadline: only the single revocation and nonce statements run;
-    // the audit, stale-pending and outbox loops each stop before their first
+    // the audit, stale-pending, outbox and refresh-token loops each stop before their first
     // batch.
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     state.revoked = 2;
@@ -360,10 +368,11 @@ describe("pruneAll", () => {
       outbox: 0,
       staleOutboxFailed: 0,
       ssoNonces: 3,
+      oauthRefreshTokens: 0,
     });
     expect(state.rawQueries).toHaveLength(0);
     expect(state.deletedFrom).toEqual(["app_sso_handoff_nonces"]);
     expect(state.outboxSetWhere).toHaveLength(0);
-    expect(warn).toHaveBeenCalledTimes(3);
+    expect(warn).toHaveBeenCalledTimes(4);
   });
 });

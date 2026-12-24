@@ -99,6 +99,9 @@ const TOUCHED_KEYS = [
   "RESEND_API_KEY",
   "MAILGUN_API_KEY",
   "MAILGUN_DOMAIN",
+  "OAUTH_PROVIDER_ENABLED",
+  "OAUTH_PROVIDER_RESOURCES",
+  "OAUTH_PROVIDER_CLIENT_HOSTS",
 ] as const;
 
 async function loadEnvWith(patch: Record<string, string | undefined>) {
@@ -1291,5 +1294,43 @@ describe("invalidServerEnvKeys — names only, for the readiness log (F-26)", ()
 
   it("reports an issue that names no key as (schema)", () => {
     expect(invalidServerEnvKeys(null as unknown as NodeJS.ProcessEnv)).toEqual(["(schema)"]);
+  });
+});
+
+/**
+ * ADR-0004: the OAuth provider's lists are checked at boot, because a bad one
+ * would otherwise show up as a refused approval in front of a person.
+ */
+describe("OAuth provider configuration", () => {
+  const RESOURCES = JSON.stringify([
+    {
+      resource: "https://notes.example.com/mcp",
+      name: "Notes",
+      scopes: { "notes.write": "Write notes" },
+    },
+  ]);
+  const cases: [string, Record<string, string | undefined>, RegExp | null][] = [
+    ["off, unset", {}, null],
+    ["on, with a service", { OAUTH_PROVIDER_ENABLED: "1" }, null],
+    [
+      "on, without a service",
+      { OAUTH_PROVIDER_ENABLED: "1", OAUTH_PROVIDER_RESOURCES: "[]" },
+      /OAUTH_PROVIDER_RESOURCES/,
+    ],
+    ["a list that is not JSON, even off", { OAUTH_PROVIDER_RESOURCES: "notes" }, /JSON array/],
+    ["a host with a scheme", { OAUTH_PROVIDER_CLIENT_HOSTS: "https://claude.ai" }, /plain host/],
+  ];
+  it.each(cases)("%s", async (_name, patch, problem) => {
+    const base = patch.OAUTH_PROVIDER_ENABLED ? { OAUTH_PROVIDER_RESOURCES: RESOURCES } : {};
+    const { mod, restore } = await loadEnvWith({ ...base, ...patch });
+    try {
+      if (problem) expect(() => mod.getServerEnv()).toThrow(problem);
+      else
+        expect(mod.getServerEnv().OAUTH_PROVIDER_ENABLED).toBe(
+          Boolean(patch.OAUTH_PROVIDER_ENABLED),
+        );
+    } finally {
+      restore();
+    }
   });
 });

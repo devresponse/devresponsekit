@@ -30,7 +30,11 @@ vi.mock("@/lib/api-auth/api-keys.server", () => ({
 vi.mock("@/lib/audit.server", () => ({ auditEvent: (...a: unknown[]) => auditEvent(...a) }));
 vi.mock("@/lib/env", async (importOriginal) => ({
   ...(await importOriginal<typeof EnvModule>()),
-  getServerEnv: () => ({ API_KEY_DEFAULT_TTL_DAYS: null }),
+  getServerEnv: () => ({
+    // Read when the auth instance is built (the OAuth provider's issuer).
+    BETTER_AUTH_URL: "http://localhost:3000",
+    API_KEY_DEFAULT_TTL_DAYS: null,
+  }),
 }));
 
 function req(init?: { method?: string; body?: unknown }): NextRequest {

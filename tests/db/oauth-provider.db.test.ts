@@ -395,7 +395,7 @@ describe("connecting an app", () => {
     const res = await authorize(person.cookie, { redirect_uri: "https://evil.example/callback" });
     const location = res.headers.get("location") ?? "";
     expect(location).not.toContain("/connect/approve");
-    expect(location.startsWith("https://evil.example")).toBe(false);
+    expect(new URL(location, ORIGIN).origin).toBe(ORIGIN);
   });
 });
 

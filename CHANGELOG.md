@@ -255,6 +255,14 @@ of 2.0.0's list below. Each entry names what to carry over.
 
 ### Changed
 
+- **Every dependency is on its newest usable version (2026-12-24).** New
+  majors: `@tanstack/react-table` 9 (the Administrator grid), `recharts` 3,
+  `mermaid` 13, `@hookform/resolvers` 7, TypeScript 6, Vitest 5, Stryker 10,
+  `jsdom` 31, `fast-check` 5 and `msw` 3; `vercel` 69 and TypeScript 7.1 in
+  `vercel-cli/`. TypeScript 7 (app) and ESLint 10 wait for the lint plugins
+  (`.github/dependabot.yml`). `vite-tsconfig-paths` is gone: the Vitest
+  configs name the `@/` alias. The high `parse5`, `es-toolkit` and `axios` advisories and the
+  image's CVE-2026-150246 are fixed, and no advisory is muted.
 - **`db:app:migrate` reconciles the runtime role's privileges (DEP3).** Every
   run ends, under the migration lock, by bringing `<DB_SCHEMA>_runtime` to the
   manifest in `src/db/runtime-privileges.ts`, Better Auth's tables included,

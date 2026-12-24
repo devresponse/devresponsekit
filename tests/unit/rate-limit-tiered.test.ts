@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type * as InMemoryModule from "@/lib/http/rate-limit.server";
 import type * as TieredModule from "@/lib/http/rate-limit-tiered.server";
 

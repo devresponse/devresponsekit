@@ -801,8 +801,11 @@ test("F-142: a listing that is not the whole environment is refused by every com
       (envs) => ({ envs: [], hiddenProductionEnvCount: envs.length }),
       /10 Production variable\(s\) are hidden from this token/,
     ],
+    // A bare array, which the SDK's response union allows.
+    ["no envs list", (envs) => envs, /answered without an `envs` list/],
     // One variable, the shape the endpoint answers when it reads a single one.
-    ["no envs list", (envs) => envs[1], /answered without an `envs` list/],
+    // The SDK rejects it since 1.28.81, before this CLI sees it.
+    ["a single variable", (envs) => envs[1], /answered in a shape @vercel\/sdk does not accept/],
   ];
   const commands: [string, (cliRoot: string) => Promise<unknown>][] = [
     // With DATABASE_URL supplied, this used to generate and write every secret.

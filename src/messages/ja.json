@@ -94,7 +94,24 @@
     "invitedEmailLocked": "招待状が送信されたアドレスに固定されています。",
     "emailVerifiedTitle": "メールを確認しました",
     "emailVerifiedDescription": "メールアドレスが確認されました。アカウントにサインインできます。",
-    "proceedToLogin": "サインインへ進む"
+    "proceedToLogin": "サインインへ進む",
+    "connect": {
+      "title": "{app} を接続しますか？",
+      "signedInAs": "{email} としてサインインしています。",
+      "allows": "{app} は、あなたに代わって {service} で次のことができるようになります：",
+      "staysConnected": "接続を解除するまでこのアクセスを維持する",
+      "appHost": "このアプリの提供元",
+      "returnsTo": "回答の送信先",
+      "thisComputer": "このリクエストは、このコンピューター上のプログラムから送られています。ご自身でそのプログラムの接続を始めたばかりの場合にのみ承認してください。",
+      "approve": "承認",
+      "cancel": "キャンセル",
+      "manage": "アカウントの「接続済みアプリ」からいつでも接続を解除できます。",
+      "expired": "このリクエストは有効期限が切れています。アプリに戻ってもう一度接続してください。",
+      "failed": "回答を保存できませんでした。もう一度お試しください。",
+      "invalidTitle": "このリクエストは使用できません",
+      "invalidBody": "内容が不完全か、有効期限が切れています。アプリに戻ってもう一度接続してください。",
+      "backToApp": "ダッシュボードへ"
+    }
   },
   "public": {
     "hero": {
@@ -1441,7 +1458,8 @@
     "token_expired": "サインインリンクの有効期限が切れています。",
     "token_already_used": "サインインリンクは使用済みです。",
     "payload_too_large": "リクエストが大きすぎます。",
-    "session_establishment_failed": "サインインを完了できませんでした。"
+    "session_establishment_failed": "サインインを完了できませんでした。",
+    "approval_expired": "このリクエストは有効期限が切れています。アプリに戻ってもう一度接続してください。"
   },
   "account": {
     "appTitle": "アカウント",
@@ -1467,6 +1485,10 @@
       "apiKeys": {
         "title": "API キー",
         "description": "アカウントへのプログラムによるアクセスのための個人用 API キーを作成・管理します。"
+      },
+      "connectedApps": {
+        "title": "接続済みアプリ",
+        "description": "あなたに代わって操作することを許可したアプリです。"
       }
     },
     "fields": {
@@ -1602,6 +1624,15 @@
         "error": "キーを作成できませんでした。",
         "invalidScope": "次のスコープは付与できません：{scopes}"
       }
+    },
+    "connectedApps": {
+      "empty": "接続済みのアプリはありません。",
+      "approved": "承認日時：{value}",
+      "disconnect": "接続を解除",
+      "disconnectNamed": "{app} の接続を解除",
+      "confirmTitle": "{app} の接続を解除しますか？",
+      "confirmBody": "15 分以内にアカウントへのアクセス権を失います。再び使用するには、アプリからもう一度接続してください。",
+      "disconnectError": "アプリの接続を解除できませんでした。もう一度お試しください。"
     }
   },
   "docs": {

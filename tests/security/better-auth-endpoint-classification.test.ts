@@ -7,6 +7,7 @@ import {
 } from "@/lib/auth-admin-surface";
 import { setSignupProvisioningSuppressed } from "@/lib/auth-signup-provisioning";
 import { stripQuery } from "@/lib/observability/sentry-shared";
+import { OAUTH_PROVIDER_PATHS, closedOAuthProviderPaths } from "@/lib/oauth-provider/plugins";
 import type { auth as AuthInstance } from "@/lib/auth";
 import type * as NextJsIntegration from "better-auth/next-js";
 
@@ -60,7 +61,24 @@ const OPEN_ENDPOINTS: Record<string, string> = {
   "/ok": "a sessionless liveness probe that exposes nothing",
   "/error":
     "Better Auth's error endpoint: it redirects to the app's sign-in page (`onAPIError.errorURL`, F-153)",
+  "/oauth2/authorize": "ADR-0004: where an outside app sends the person to approve it",
+  "/oauth2/token": "ADR-0004: an approved app exchanges its code or refresh token",
+  "/oauth2/revoke": "ADR-0004: an app gives up its own token",
+  "/jwks": "ADR-0004: the public keys services verify access tokens with",
 };
+
+// The provider's endpoints are classified as open, so it is on here; the last
+// suite pins that they answer 404 while it is off.
+vi.hoisted(() => {
+  process.env.OAUTH_PROVIDER_ENABLED = "1";
+  process.env.OAUTH_PROVIDER_RESOURCES = JSON.stringify([
+    {
+      resource: "https://notes.example.com/mcp",
+      name: "Notes",
+      scopes: { "notes.write": "Write notes" },
+    },
+  ]);
+});
 
 const auditMock = vi.fn();
 vi.mock("@/lib/audit.server", () => ({
@@ -83,7 +101,20 @@ vi.mock("@/db/database", async () => {
     executeTakeFirst: () => Promise.resolve({ id: "app-user", status: "active" }),
   };
   return {
-    pgPool: memoryAdapter({ user: [], session: [], account: [], verification: [] }),
+    pgPool: memoryAdapter({
+      user: [],
+      session: [],
+      account: [],
+      verification: [],
+      jwks: [],
+      oauthClient: [],
+      oauthResource: [],
+      oauthClientResource: [],
+      oauthRefreshToken: [],
+      oauthAccessToken: [],
+      oauthConsent: [],
+      oauthClientAssertion: [],
+    }),
     db: { selectFrom: () => chain },
   };
 });
@@ -97,11 +128,16 @@ interface MountedEndpoint {
   key: string;
   path: string;
   method: string;
+  /** Takes a form instead of JSON (the OAuth token endpoints); JSON gets 415. */
+  form?: boolean;
 }
 
 interface EndpointShape {
   path?: string;
-  options?: { method?: string | string[]; metadata?: { SERVER_ONLY?: boolean } };
+  options?: {
+    method?: string | string[];
+    metadata?: { SERVER_ONLY?: boolean; allowedMediaTypes?: string[] };
+  };
 }
 
 let auth: Auth;
@@ -120,7 +156,15 @@ function mountedEndpoints(): MountedEndpoint[] {
         return [];
       }
       const method = endpoint.options.method;
-      return [{ key, path: endpoint.path, method: Array.isArray(method) ? method[0]! : method! }];
+      const accepted = endpoint.options.metadata?.allowedMediaTypes;
+      return [
+        {
+          key,
+          path: endpoint.path,
+          method: Array.isArray(method) ? method[0]! : method!,
+          form: accepted !== undefined && !accepted.includes("application/json"),
+        },
+      ];
     },
   );
 }
@@ -150,7 +194,10 @@ function cookieHeaderFrom(headers: Headers): string {
 }
 
 /** Calls an endpoint over HTTP with an empty body — the hook runs before validation. */
-function call(endpoint: { path: string; method: string }, cookie?: string): Promise<Response> {
+function call(
+  endpoint: { path: string; method: string; form?: boolean },
+  cookie?: string,
+): Promise<Response> {
   const url = `${BASE_URL}/api/auth${concrete(endpoint.path)}`;
   const headers: Record<string, string> = cookie ? { cookie } : {};
   if (endpoint.method === "GET") {
@@ -159,8 +206,12 @@ function call(endpoint: { path: string; method: string }, cookie?: string): Prom
   return auth.handler(
     new Request(url, {
       method: endpoint.method,
-      headers: { ...headers, "content-type": "application/json", origin: BASE_URL },
-      body: "{}",
+      headers: {
+        ...headers,
+        "content-type": endpoint.form ? "application/x-www-form-urlencoded" : "application/json",
+        origin: BASE_URL,
+      },
+      body: endpoint.form ? "" : "{}",
     }),
   );
 }
@@ -264,7 +315,23 @@ describe("F-06: every Better Auth endpoint on the real instance is classified", 
   it("keeps the server-only endpoints unmounted", async () => {
     // `SERVER_ONLY` endpoints are callable only as `auth.api.*`; the router
     // never mounts them, which is why they need no classification above.
-    expect(serverOnlyEndpoints()).toEqual(["createSsoSession", "setPassword"]);
+    expect(serverOnlyEndpoints()).toEqual([
+      "adminCreateOAuthClient",
+      "adminCreateOAuthResource",
+      "adminDeleteOAuthResource",
+      "adminGetOAuthResource",
+      "adminLinkClientResource",
+      "adminListOAuthResources",
+      "adminUnlinkClientResource",
+      "adminUpdateOAuthClient",
+      "adminUpdateOAuthResource",
+      "createSsoSession",
+      "getOAuthServerConfig",
+      "getOpenIdConfig",
+      "setPassword",
+      "signJWT",
+      "verifyJWT",
+    ]);
     const res = await call({ path: "/sso-session/create", method: "POST" });
     expect(res.status).toBe(404);
   });
@@ -302,7 +369,10 @@ describe("F-06: every Better Auth endpoint on the real instance is classified", 
 describe("F-06: the real instance closes the unused vendor surface for everyone", () => {
   it("passes AUTH_DISABLED_PATHS to Better Auth as disabledPaths", async () => {
     const ctx = await auth.$context;
-    expect(ctx.options.disabledPaths).toEqual([...AUTH_DISABLED_PATHS]);
+    expect(ctx.options.disabledPaths).toEqual([
+      ...AUTH_DISABLED_PATHS,
+      ...closedOAuthProviderPaths(true),
+    ]);
   });
 
   it("404s every disabled endpoint for the session's own owner, and runs no handler", async () => {
@@ -339,6 +409,35 @@ describe("F-06: the real instance closes the unused vendor surface for everyone"
       expect([403, 404], `${endpoint.path} → ${res.status}`).not.toContain(res.status);
     }
     expect(auditMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("ADR-0004: the OAuth provider is dark unless it is switched on", () => {
+  it("404s every endpoint of it while OAUTH_PROVIDER_ENABLED is off", async () => {
+    vi.resetModules();
+    vi.stubEnv("OAUTH_PROVIDER_ENABLED", "");
+    try {
+      const { auth: off } = await import("@/lib/auth");
+      const served = mountedEndpoints().filter((e) => OAUTH_PROVIDER_PATHS.includes(e.path));
+      expect(served).toHaveLength(OAUTH_PROVIDER_PATHS.length);
+      for (const { path, method } of [
+        ...served,
+        { path: "/.well-known/oauth-authorization-server", method: "GET" },
+      ]) {
+        const res = await off.handler(new Request(`${BASE_URL}/api/auth${path}`, { method }));
+        expect(res.status, path).toBe(404);
+      }
+      // Control: the rest of the instance still answers.
+      expect((await off.handler(new Request(`${BASE_URL}/api/auth/ok`))).status).toBe(200);
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
+
+  it("never serves the plugin's own metadata document, which names closed endpoints", async () => {
+    const res = await call({ path: "/.well-known/oauth-authorization-server", method: "GET" });
+    expect(res.status).toBe(404);
   });
 });
 

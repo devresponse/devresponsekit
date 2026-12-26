@@ -98,6 +98,15 @@ export function isAdminPluginPath(path: string | undefined): boolean {
  *     features the configuration leaves off (`user.changeEmail`,
  *     `user.deleteUser`); a 404 makes them read as unmounted.
  *
+ *   - `/token` (the `jwt` plugin) signs a token for the session, with no
+ *     service named and no approval.
+ *   - The rest of the `/oauth2/*` surface (ADR-0004). `/oauth2/consent` and
+ *     `/oauth2/continue` are reached through `POST /api/account/connected-apps`,
+ *     which adds the account guard, the rate limit and the audit row. Clients
+ *     come only from their metadata documents, so nothing registers or edits
+ *     one. Services verify tokens with `/jwks`, so introspection and user info
+ *     stay shut, and nothing uses OpenID Connect logout.
+ *
  * A 404 here is not audited: `onRequest` runs before any hook sees the
  * session. That is acceptable because the answer is the same for everyone.
  * The impersonation rule below does not depend on this list, so re-enabling an
@@ -120,6 +129,27 @@ export const AUTH_DISABLED_PATHS: readonly string[] = [
   "/change-email",
   "/delete-user",
   "/delete-user/callback",
+  "/token",
+  "/oauth2/consent",
+  "/oauth2/continue",
+  "/oauth2/register",
+  "/oauth2/create-client",
+  "/oauth2/get-client",
+  "/oauth2/get-clients",
+  "/oauth2/update-client",
+  "/oauth2/delete-client",
+  "/oauth2/client/rotate-secret",
+  "/oauth2/client/rotate-keys",
+  "/oauth2/public-client",
+  "/oauth2/public-client-prelogin",
+  "/oauth2/get-consent",
+  "/oauth2/get-consents",
+  "/oauth2/update-consent",
+  "/oauth2/delete-consent",
+  "/oauth2/introspect",
+  "/oauth2/userinfo",
+  "/oauth2/end-session",
+  "/oauth2/end-session/confirm",
 ];
 
 /**
@@ -172,7 +202,7 @@ const SIGN_OUT_PATH = "/sign-out";
  * Endpoints that serve a signed-out caller, and so never need the session a
  * request happens to carry: signing in or up, the forgot-password and
  * resend-verification forms, the links in those emails, the OAuth redirect,
- * and Better Auth's liveness and error pages.
+ * Better Auth's liveness and error pages, and the OAuth provider's endpoints.
  *
  * A session past its lifetime is still deleted on these, but the request then
  * proceeds signed out instead of being refused (F-54). Refusing it answered a
@@ -194,6 +224,12 @@ export const SESSIONLESS_PATHS: readonly string[] = [
   "/verify-email",
   "/ok",
   "/error",
+  // The OAuth provider (ADR-0004): authorize sends a signed-out visitor to
+  // sign in, and an app calls the other three with no session at all.
+  "/oauth2/authorize",
+  "/oauth2/token",
+  "/oauth2/revoke",
+  "/jwks",
 ];
 
 /**

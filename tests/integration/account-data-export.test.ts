@@ -56,6 +56,7 @@ const DOC = {
   sessions: [{ ipAddress: "192.0.2.1" }],
   apiKeys: [],
   oauthClients: [],
+  connectedApps: [],
   invitations: [],
   auditEvents: [{ id: "e-1" }, { id: "e-2" }],
   auditEventsTruncated: false,

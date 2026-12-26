@@ -33,7 +33,12 @@ export interface AccountSection {
   icon: string;
   /** Baseline secure permission; user-level only. */
   requires: ReadonlyArray<string>;
+  /** Shown only while the deployment has this feature on. */
+  feature?: AccountFeature;
 }
+
+/** Features a deployment can leave off, each with a section of its own. */
+export type AccountFeature = "connectedApps";
 
 export const ACCOUNT_SECTIONS: ReadonlyArray<AccountSection> = [
   {
@@ -76,13 +81,26 @@ export const ACCOUNT_SECTIONS: ReadonlyArray<AccountSection> = [
     icon: "key-square",
     requires: ["shell.view"],
   },
+  {
+    id: "connected-apps",
+    href: "/app/account/connected-apps",
+    labelKey: "sections.connectedApps.title",
+    descriptionKey: "sections.connectedApps.description",
+    icon: "app-window",
+    requires: ["shell.view"],
+    feature: "connectedApps",
+  },
 ];
 
-/** Sections the caller may see, given their permission set. */
-export function getVisibleAccountSections(permissions: ReadonlyArray<string>): AccountSection[] {
+/** Sections the caller may see, given their permission set and the features that are on. */
+export function getVisibleAccountSections(
+  permissions: ReadonlyArray<string>,
+  features: ReadonlyArray<AccountFeature> = [],
+): AccountSection[] {
   return ACCOUNT_SECTIONS.filter(
     (section) =>
-      section.requires.length === 0 ||
-      section.requires.some((permission) => permissions.includes(permission)),
+      (!section.feature || features.includes(section.feature)) &&
+      (section.requires.length === 0 ||
+        section.requires.some((permission) => permissions.includes(permission))),
   );
 }

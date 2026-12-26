@@ -334,6 +334,7 @@ const APP_DYNAMIC_ROUTES: Record<string, string> = {
   "api/administrator/api-keys/[id]": "an API key's record id, never the key",
   "api/administrator/email/outbox/[id]": RECORD_ID,
   "api/administrator/email/templates/[id]": RECORD_ID,
+  "api/account/connected-apps/[id]": RECORD_ID,
   "api/administrator/enterprise-apps/[id]": RECORD_ID,
   "api/administrator/export/[resource]": "an export resource name",
   "api/administrator/groups/[id]": RECORD_ID,

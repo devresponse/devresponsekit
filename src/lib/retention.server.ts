@@ -27,6 +27,9 @@ import { pruneExpiredRevocations } from "@/lib/api-auth/revocation.server";
  *     then be pruned (audit #10).
  *   - `app_sso_handoff_nonces` → rows expired over an hour ago (F-84). Each
  *     SSO launch purges these too, so this only matters when launches stop.
+ *   - `oauthRefreshToken`   → expired rows, and rows replaced or revoked over a
+ *     week ago (ADR-0004). A connected app replaces its token about every 15
+ *     minutes while in use, and the provider plugin keeps every old one.
  *
  * Every time-based prune and sweep runs in BATCHES (audit #21 for the audit
  * log, F-96 for the outbox), each batch its own short statement, so the first
@@ -256,12 +259,49 @@ export async function pruneExpiredSsoNonces(): Promise<number> {
   return Number(result.numDeletedRows ?? 0);
 }
 
+/** Batch size for the connected apps' refresh tokens: small rows, two indexes each to touch. */
+const OAUTH_TOKEN_BATCH = 5000;
+
+/**
+ * How long a replaced refresh token is kept. While it is there, a second use
+ * is recognised as a stolen copy and ends the app's whole session; afterwards
+ * it is refused like any unknown token.
+ */
+const OAUTH_REPLACED_TOKEN_DAYS = 7;
+
+/**
+ * Deletes connected apps' refresh tokens that can no longer be used (ADR-0004).
+ * Raw SQL because the kit's Kysely types keep Better Auth's tables read-only;
+ * their opaque access tokens, if any, go with them (`on delete cascade`).
+ */
+export async function pruneOauthRefreshTokens(
+  batchSize = OAUTH_TOKEN_BATCH,
+  deadline = Number.POSITIVE_INFINITY,
+): Promise<number> {
+  return inBatches("oauth refresh tokens", batchSize, deadline, async () => {
+    const result = await db.executeQuery(
+      CompiledQuery.raw(
+        `delete from "oauthRefreshToken" where "id" in (
+           select "id" from "oauthRefreshToken"
+           where "expiresAt" < now()
+             or "revoked" < now() - $1 * interval '1 day'
+             or "rotatedAt" < now() - $1 * interval '1 day'
+           limit $2
+         )`,
+        [OAUTH_REPLACED_TOKEN_DAYS, batchSize],
+      ),
+    );
+    return Number(result.numAffectedRows ?? 0);
+  });
+}
+
 export interface RetentionResult {
   revocations: number;
   auditEvents: number;
   outbox: number;
   staleOutboxFailed: number;
   ssoNonces: number;
+  oauthRefreshTokens: number;
 }
 
 export interface PruneAllOptions {
@@ -295,5 +335,6 @@ export async function pruneAll(options: PruneAllOptions = {}): Promise<Retention
   const outbox = await pruneOutbox(outboxDays, OUTBOX_BATCH, deadline);
   // Like the revocation prune: one short statement, so no deadline check.
   const ssoNonces = await pruneExpiredSsoNonces();
-  return { revocations, auditEvents, outbox, staleOutboxFailed, ssoNonces };
+  const oauthRefreshTokens = await pruneOauthRefreshTokens(OAUTH_TOKEN_BATCH, deadline);
+  return { revocations, auditEvents, outbox, staleOutboxFailed, ssoNonces, oauthRefreshTokens };
 }

@@ -4,6 +4,7 @@ import { revokeActiveApiKeysOf } from "@/lib/api-auth/api-keys.server";
 import { inIssuanceTransaction, lockOwnerForEviction } from "@/lib/api-auth/issuance-fence.server";
 import { revokeActiveOauthClientsOf } from "@/lib/api-auth/oauth-clients.server";
 import { auditEvent } from "@/lib/audit.server";
+import { disconnectAllApps } from "@/lib/oauth-provider/connected-apps.server";
 
 /**
  * F-10 — REPLACING A PASSWORD ENDS EVERY BEARER CREDENTIAL THAT AUTHENTICATES
@@ -52,6 +53,10 @@ import { auditEvent } from "@/lib/audit.server";
  * in `src/lib/auth.ts`, `setBetterAuthUserPassword`, and the soft-delete's
  * ban, I-19), so the fence's re-check refuses a mint that authenticated with
  * one of them.
+ *
+ * Last, it ends the account's approvals of outside apps (ADR-0004): an app
+ * approved with a stolen cookie renews its own access, so it would outlive the
+ * reset exactly as such a key would.
  *
  * What it deliberately leaves alone:
  *
@@ -169,11 +174,20 @@ export async function revokeBearerCredentialsOf(
       });
     }
 
-    if (swept.keys.length === 0 && swept.clients.length === 0) return revoked;
+    if (swept.keys.length === 0 && swept.clients.length === 0) break;
     if (pass >= MAX_EVICTION_PASSES) {
       throw new Error(
         `bearer credentials of the account were still being created after ${MAX_EVICTION_PASSES} eviction passes`,
       );
     }
   }
+
+  await disconnectAllApps({
+    betterAuthUserId: input.betterAuthUserId,
+    appUserId: owner.id,
+    reason: input.trigger,
+    actorBetterAuthUserId: input.actorBetterAuthUserId,
+    ...audit,
+  });
+  return revoked;
 }

@@ -23,6 +23,7 @@ import {
 } from "@/lib/auth-verification-waiver";
 import { CLIENT_IP_HEADER } from "@/lib/client-ip";
 import { getServerEnv } from "@/lib/env";
+import { closedOAuthProviderPaths, oauthProviderPlugins } from "@/lib/oauth-provider/plugins";
 import { ORG_SIGNUP_HINT_COOKIE, readCookieValue } from "@/lib/scoped-auth";
 import { SOCIAL_PROVIDERS, type SocialProvider } from "@/lib/social-providers";
 import { EMAIL_VERIFICATION_TOKEN_TTL_MS, PASSWORD_RESET_TOKEN_TTL_MS } from "@/lib/token-ttls";
@@ -615,7 +616,9 @@ export const auth = betterAuth({
   // answer 404 for everyone. Server-side `auth.api.*` calls are unaffected —
   // Better Auth checks this list in the HTTP router only. The list and the
   // reason for every entry live in `auth-admin-surface.ts`.
-  disabledPaths: [...AUTH_DISABLED_PATHS],
+  // ADR-0004: the OAuth provider's own endpoints join it unless
+  // OAUTH_PROVIDER_ENABLED is on.
+  disabledPaths: [...AUTH_DISABLED_PATHS, ...closedOAuthProviderPaths(env.OAUTH_PROVIDER_ENABLED)],
 
   // Review 2026-09-04 #3: the admin plugin's raw HTTP surface
   // (`/api/auth/admin/*`) is closed. The app only ever reaches the plugin via
@@ -660,6 +663,9 @@ export const auth = betterAuth({
     // existing (or a new) account causes does not show in response time. The
     // paths, the size and the reasons are in `auth-response-floor.ts`.
     authResponseFloor(),
+    // ADR-0004: apps a person approves to act for them. Registered whether or
+    // not the feature is on, so the generated schema is the same either way.
+    ...oauthProviderPlugins(env),
     nextCookies(),
   ],
 });

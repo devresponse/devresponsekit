@@ -14,6 +14,11 @@ vi.mock("better-auth", () => ({
 }));
 vi.mock("better-auth/plugins", () => ({ admin: () => ({ id: "admin" }) }));
 vi.mock("better-auth/next-js", () => ({ nextCookies: () => ({ id: "next-cookies" }) }));
+// ADR-0004: its real wiring is pinned in tests/security/better-auth-endpoint-classification.test.ts.
+vi.mock("@/lib/oauth-provider/plugins", () => ({
+  oauthProviderPlugins: () => [],
+  closedOAuthProviderPaths: () => [],
+}));
 vi.mock("@/lib/auth-sso-session", () => ({ ssoSession: () => ({ id: "sso-session" }) }));
 
 interface CapturedOptions {

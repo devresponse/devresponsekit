@@ -5,6 +5,7 @@ import { ApplicationShell } from "@/components/app-shell/application-shell";
 import { SidebarProvider } from "@/components/ui/flexsidebar";
 import { isSupportedLocale, type SupportedLocale } from "@/config/i18n-config";
 import { requireSecureSession } from "@/lib/auth-guard";
+import { getServerEnv } from "@/lib/env";
 import { AccountSidebar } from "./_components/account-sidebar";
 import { AccountTopHeader } from "./_components/account-top-header";
 
@@ -60,7 +61,13 @@ export default async function AccountLayout({
         ariaLabel={tRegions("accountShell")}
         leftAriaLabel={tRegions("accountNavigation")}
         header={<AccountTopHeader />}
-        left={<AccountSidebar locale={locale} permissions={access.permissions} />}
+        left={
+          <AccountSidebar
+            locale={locale}
+            permissions={access.permissions}
+            features={getServerEnv().OAUTH_PROVIDER_ENABLED ? ["connectedApps"] : []}
+          />
+        }
       >
         {children}
       </ApplicationShell>

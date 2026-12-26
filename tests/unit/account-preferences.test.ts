@@ -59,7 +59,15 @@ describe("account section registry", () => {
   });
 
   it("shows all sections to a baseline member and hides them without shell.view", () => {
-    expect(getVisibleAccountSections(["shell.view"])).toHaveLength(ACCOUNT_SECTIONS.length);
-    expect(getVisibleAccountSections([])).toHaveLength(0);
+    expect(getVisibleAccountSections(["shell.view"], ["connectedApps"])).toHaveLength(
+      ACCOUNT_SECTIONS.length,
+    );
+    expect(getVisibleAccountSections([], ["connectedApps"])).toHaveLength(0);
+  });
+
+  it("hides the connected apps while the OAuth provider is off", () => {
+    const ids = getVisibleAccountSections(["shell.view"]).map((section) => section.id);
+    expect(ids).toContain("api-keys");
+    expect(ids).not.toContain("connected-apps");
   });
 });

@@ -431,6 +431,8 @@ export interface AppDatabase {
   session: BetterAuthSessionTable;
   user: BetterAuthUserTable;
   account: BetterAuthAccountTable;
+  oauthClient: BetterAuthOauthClientTable;
+  oauthConsent: BetterAuthOauthConsentTable;
 }
 
 /*
@@ -488,6 +490,26 @@ export interface BetterAuthAccountTable {
   providerId: ColumnType<string, never, never>;
   accountId: ColumnType<string, never, never>;
   createdAt: ColumnType<Date, never, never>;
+}
+
+/**
+ * Apps known to the OAuth provider (ADR-0004), one row per client metadata
+ * document. Not the machine API's clients: those are `app_oauth_clients`.
+ */
+export interface BetterAuthOauthClientTable {
+  clientId: ColumnType<string, never, never>;
+  name: ColumnType<string | null, never, never>;
+}
+
+/** A person's approval of an app; `updatedAt` moves when they approve it again. */
+export interface BetterAuthOauthConsentTable {
+  id: ColumnType<string, never, never>;
+  clientId: ColumnType<string, never, never>;
+  userId: ColumnType<string | null, never, never>;
+  resources: ColumnType<string[] | null, never, never>;
+  scopes: ColumnType<string[], never, never>;
+  createdAt: ColumnType<Date, never, never>;
+  updatedAt: ColumnType<Date, never, never>;
 }
 
 export type AppOrganization = Selectable<AppOrganizationsTable>;

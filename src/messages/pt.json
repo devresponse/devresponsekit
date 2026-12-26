@@ -94,7 +94,24 @@
     "invitedEmailLocked": "Fixado no endereço para o qual o seu convite foi enviado.",
     "emailVerifiedTitle": "E-mail verificado",
     "emailVerifiedDescription": "O seu endereço de e-mail foi confirmado. Já pode iniciar sessão na sua conta.",
-    "proceedToLogin": "Continuar para o início de sessão"
+    "proceedToLogin": "Continuar para o início de sessão",
+    "connect": {
+      "title": "Ligar {app}?",
+      "signedInAs": "Tem sessão iniciada como {email}.",
+      "allows": "{app} poderá usar {service} em seu nome:",
+      "staysConnected": "Manter este acesso até a desligar",
+      "appHost": "Esta aplicação pertence a",
+      "returnsTo": "A sua resposta é enviada para",
+      "thisComputer": "Este pedido vem de um programa neste computador. Aprove-o apenas se acabou de iniciar a ligação desse programa.",
+      "approve": "Aprovar",
+      "cancel": "Cancelar",
+      "manage": "Pode desligá-la a qualquer momento na sua conta, em Aplicações ligadas.",
+      "expired": "Este pedido expirou. Volte à aplicação e ligue-a novamente.",
+      "failed": "Não foi possível guardar a sua resposta. Tente novamente.",
+      "invalidTitle": "Este pedido não pode ser usado",
+      "invalidBody": "Está incompleto ou desatualizado. Volte à aplicação e ligue-a novamente.",
+      "backToApp": "Ir para o painel"
+    }
   },
   "public": {
     "hero": {
@@ -1441,7 +1458,8 @@
     "token_expired": "A ligação de início de sessão expirou.",
     "token_already_used": "A ligação de início de sessão já foi utilizada.",
     "payload_too_large": "O pedido é demasiado grande.",
-    "session_establishment_failed": "Não foi possível concluir o início de sessão."
+    "session_establishment_failed": "Não foi possível concluir o início de sessão.",
+    "approval_expired": "Este pedido expirou. Volte à aplicação e ligue-a novamente."
   },
   "account": {
     "appTitle": "Conta",
@@ -1467,6 +1485,10 @@
       "apiKeys": {
         "title": "Chaves de API",
         "description": "Crie e faça a gestão de chaves de API pessoais para acesso programático à sua conta."
+      },
+      "connectedApps": {
+        "title": "Aplicações ligadas",
+        "description": "Aplicações que autorizou a agir em seu nome."
       }
     },
     "fields": {
@@ -1602,6 +1624,15 @@
         "error": "Não foi possível criar a chave.",
         "invalidScope": "Não pode conceder estes âmbitos: {scopes}"
       }
+    },
+    "connectedApps": {
+      "empty": "Não ligou nenhuma aplicação.",
+      "approved": "Aprovada: {value}",
+      "disconnect": "Desligar",
+      "disconnectNamed": "Desligar {app}",
+      "confirmTitle": "Desligar {app}?",
+      "confirmBody": "Perde o acesso à sua conta no prazo de 15 minutos. Para a usar de novo, ligue-a novamente a partir da aplicação.",
+      "disconnectError": "Não foi possível desligar a aplicação. Tente novamente."
     }
   },
   "docs": {

@@ -1,6 +1,7 @@
 import "server-only";
 import { sql } from "kysely";
 import { db } from "@/db/database";
+import { listConnectedApps } from "@/lib/oauth-provider/connected-apps.server";
 import {
   AUDIT_EXPORT_MAX_ROWS,
   iso,
@@ -176,6 +177,9 @@ export async function buildUserDataExport(
     .orderBy("created_at")
     .execute();
 
+  // Like the sessions: the account's own, in no organization.
+  const connectedApps = await listConnectedApps(baId);
+
   const invitations = await db
     .selectFrom("app_organization_invitations")
     .select([
@@ -327,6 +331,13 @@ export async function buildUserDataExport(
       status: c.status,
       createdAt: iso(c.created_at),
       revokedAt: iso(c.revoked_at),
+    })),
+    connectedApps: connectedApps.map((a) => ({
+      clientId: a.clientId,
+      name: a.name,
+      resources: a.resources,
+      scopes: a.scopes,
+      approvedAt: iso(a.approvedAt),
     })),
     invitations: invitations.map((i) => ({
       id: i.id,

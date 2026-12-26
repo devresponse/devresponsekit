@@ -425,6 +425,23 @@ The kit issues the tokens and answers the lookups DevResponse Voice uses (ADR-00
 | `MCP_REGISTRATION_MAX_PER_ORG` | Max **self-registered** active OAuth clients per org before registration is refused (`0` = unlimited; default `50`). Counted atomically with the insert under a per-org lock; admin-created clients and still-pending registrations never count. In `open` mode every registration is active at once and does count — the quota is then the hard ceiling on the public endpoint. |
 | `MCP_REGISTRATION_PENDING_TTL_DAYS` | Days after which a still-`pending_approval` self-registration is expired by the reaper (`GET /api/internal/mcp-registration-reap` via Vercel Cron, or `pnpm mcp:reap` elsewhere): service user `deactivated`, membership `blocked`, client `revoked`, and an `mcp.client.expired` audit row per agent. Default `7`; `0` disables the sweep; blank = default. |
 
+### Apps a person approves (OAuth provider)
+
+Lets a person connect an outside app such as Claude or ChatGPT to a service of yours, and disconnect it under **Account → Connected apps**. The design is ADR-0004 in [architecture.md](./architecture.md#adr-0004--apps-a-person-approves-the-oauth-provider).
+
+| Variable | Controls |
+| --- | --- |
+| `OAUTH_PROVIDER_ENABLED` | Enable it (`1`/`true`). **Dark by default:** off, the authorization server's endpoints and metadata answer 404 and the account shows no Connected apps. Its tables must exist first (`pnpm db:auth:migrate`). |
+| `OAUTH_PROVIDER_RESOURCES` | The services an app may be approved for, as a JSON array of `{"resource", "name", "scopes"}`. **Required while enabled.** `resource` is the exact URL the app connects to and becomes the token's `aud`, compared character for character; it must be `https://` in production unless the host is loopback. `name` and the text of each scope are shown on the approval page as written, in every language. A list that does not parse fails at boot. |
+| `OAUTH_PROVIDER_CLIENT_HOSTS` | Comma-separated host names whose apps may ask for approval. Default: `claude.ai,chatgpt.com`. Exact hosts only: no scheme, port, path or wildcard. |
+
+Example:
+
+```bash
+OAUTH_PROVIDER_ENABLED="1"
+OAUTH_PROVIDER_RESOURCES='[{"resource":"https://notes.example.com/mcp","name":"Example Notes","scopes":{"notes.read":"Read your notes","notes.write":"Write and change notes for you"}}]'
+```
+
 ### Seeding
 
 | Variable | Controls |

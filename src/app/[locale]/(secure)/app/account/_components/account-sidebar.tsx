@@ -13,7 +13,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/flexsidebar";
-import { getVisibleAccountSections } from "../_sections";
+import { getVisibleAccountSections, type AccountFeature } from "../_sections";
 
 /**
  * AccountSidebar
@@ -31,13 +31,16 @@ import { getVisibleAccountSections } from "../_sections";
 export function AccountSidebar({
   locale,
   permissions,
+  features,
 }: {
   locale: string;
   permissions: ReadonlyArray<string>;
+  /** The optional features this deployment has on. */
+  features?: ReadonlyArray<AccountFeature>;
 }) {
   const t = useTranslations("account");
   const pathname = usePathname();
-  const sections = getVisibleAccountSections(permissions);
+  const sections = getVisibleAccountSections(permissions, features);
 
   return (
     // `.sh-left` already draws the region border; drop the sidebar's own.

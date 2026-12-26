@@ -94,7 +94,24 @@
     "invitedEmailLocked": "Verrouillé sur l'adresse à laquelle votre invitation a été envoyée.",
     "emailVerifiedTitle": "E-mail vérifié",
     "emailVerifiedDescription": "Votre adresse e-mail a été confirmée. Vous pouvez maintenant vous connecter à votre compte.",
-    "proceedToLogin": "Continuer vers la connexion"
+    "proceedToLogin": "Continuer vers la connexion",
+    "connect": {
+      "title": "Connecter {app} ?",
+      "signedInAs": "Vous êtes connecté en tant que {email}.",
+      "allows": "{app} pourra utiliser {service} en votre nom :",
+      "staysConnected": "Conserver cet accès jusqu’à ce que vous la déconnectiez",
+      "appHost": "Cette application appartient à",
+      "returnsTo": "Votre réponse est envoyée à",
+      "thisComputer": "Cette demande provient d’un programme de cet ordinateur. Approuvez-la seulement si vous venez de lancer vous-même la connexion de ce programme.",
+      "approve": "Approuver",
+      "cancel": "Annuler",
+      "manage": "Vous pouvez la déconnecter à tout moment dans votre compte, sous Applications connectées.",
+      "expired": "Cette demande a expiré. Retournez dans l’application et reconnectez-la.",
+      "failed": "Votre réponse n’a pas pu être enregistrée. Veuillez réessayer.",
+      "invalidTitle": "Cette demande est inutilisable",
+      "invalidBody": "Elle est incomplète ou a expiré. Retournez dans l’application et reconnectez-la.",
+      "backToApp": "Aller au tableau de bord"
+    }
   },
   "public": {
     "hero": {
@@ -1441,7 +1458,8 @@
     "token_expired": "Le lien de connexion a expiré.",
     "token_already_used": "Le lien de connexion a déjà été utilisé.",
     "payload_too_large": "La requête est trop volumineuse.",
-    "session_establishment_failed": "La connexion n'a pas pu être finalisée."
+    "session_establishment_failed": "La connexion n'a pas pu être finalisée.",
+    "approval_expired": "Cette demande a expiré. Retournez dans l’application et reconnectez-la."
   },
   "account": {
     "appTitle": "Compte",
@@ -1467,6 +1485,10 @@
       "apiKeys": {
         "title": "Clés API",
         "description": "Créez et gérez des clés API personnelles pour un accès programmatique à votre compte."
+      },
+      "connectedApps": {
+        "title": "Applications connectées",
+        "description": "Applications que vous avez autorisées à agir en votre nom."
       }
     },
     "fields": {
@@ -1602,6 +1624,15 @@
         "error": "Impossible de créer la clé.",
         "invalidScope": "Vous ne pouvez pas accorder ces portées : {scopes}"
       }
+    },
+    "connectedApps": {
+      "empty": "Vous n’avez connecté aucune application.",
+      "approved": "Approuvée : {value}",
+      "disconnect": "Déconnecter",
+      "disconnectNamed": "Déconnecter {app}",
+      "confirmTitle": "Déconnecter {app} ?",
+      "confirmBody": "Elle perd l’accès à votre compte dans les 15 minutes. Pour l’utiliser à nouveau, reconnectez-la depuis l’application.",
+      "disconnectError": "Impossible de déconnecter l’application. Veuillez réessayer."
     }
   },
   "docs": {

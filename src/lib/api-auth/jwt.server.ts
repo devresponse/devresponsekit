@@ -226,7 +226,7 @@ export async function mintAccessToken(input: MintAccessTokenInput): Promise<Mint
 /**
  * A DevResponse Voice token's claims (ADR-0003; token spec `token_claims`).
  * `subject` is the kit user ID the user lookup accepts (`app_users.id`, rule
- * 12), `cid` is `<source>:<id>` with source `session`, `api_key` or
+ * 14), `cid` is `<source>:<id>` with source `session`, `api_key` or
  * `oauth_client` (rule 7), and `scopes` are exact `voice.*` keys (rule 4).
  */
 export interface MintVoiceTokenInput {

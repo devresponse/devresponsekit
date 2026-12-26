@@ -12,6 +12,7 @@
  * from create endpoints — both are modelled faithfully so a generated client
  * matches the wire format.
  */
+import { ACCESS_TOKEN_TYPE, TOKEN_EXCHANGE_GRANT } from "@/lib/voice/connector";
 import { locales } from "@/config/i18n-config";
 import { ACCOUNT_SCOPES, API_SCOPE_CATALOG } from "@/lib/api-auth/scopes";
 import {
@@ -212,13 +213,33 @@ export function buildOpenApiDocument(baseUrl: string): Record<string, unknown> {
                 "Token lifetime in seconds: the configured access-token TTL, capped at the API key's own `expires_at` for the `api_key` grant so a token never outlives its key.",
             },
             scope: { type: "string", description: "Space-delimited granted scopes." },
+            organization: {
+              type: "object",
+              description: "Token exchange only: the organization the token acts in.",
+              properties: { id: uuid(), name: { type: "string" } },
+              required: ["id", "name"],
+            },
+            organizations: {
+              type: "array",
+              description: "Token exchange only: every organization the person can use Voice in.",
+              items: {
+                type: "object",
+                properties: { id: uuid(), name: { type: "string" } },
+                required: ["id", "name"],
+              },
+            },
           },
           required: ["access_token", "token_type", "expires_in", "scope"],
         },
         TokenRequest: {
           type: "object",
           properties: {
-            grant_type: { type: "string", enum: ["client_credentials", "api_key", "session"] },
+            grant_type: {
+              type: "string",
+              enum: ["client_credentials", "api_key", "session", TOKEN_EXCHANGE_GRANT],
+              description:
+                "The token exchange (RFC 8693) is for DevResponse Voice's connectors only: Voice's platform client sends the token of an app the person approved and gets a Voice token.",
+            },
             client_id: { type: "string" },
             client_secret: { type: "string" },
             api_key: { type: "string" },
@@ -227,11 +248,16 @@ export function buildOpenApiDocument(baseUrl: string): Record<string, unknown> {
               description:
                 "`session` grant only: the value of the signed-in person's session cookie. Impersonated sessions are refused with `invalid_grant`. The grant mints DevResponse Voice tokens only, so `resource` must be the Voice resource.",
             },
+            subject_token: {
+              type: "string",
+              description: "Token exchange only: the access token the approved app sent Voice.",
+            },
+            subject_token_type: { type: "string", enum: [ACCESS_TOKEN_TYPE] },
             organization_id: {
               type: "string",
               format: "uuid",
               description:
-                "The organization the token is bound to. Required for a DevResponse Voice token; the person or credential must be an active member.",
+                "The organization the token is bound to, for the `session` grant (required) and the token exchange (without it, the only organization the person can use Voice in, else `organization_required` with the list). The person must be an active member.",
             },
             scope: { type: "string", description: "Optional space-delimited down-scoping." },
             resource: {
@@ -538,7 +564,7 @@ export function buildOpenApiDocument(baseUrl: string): Record<string, unknown> {
             "200": { description: "Access token issued", ...json(ref("TokenResponse")) },
             "400": {
               description:
-                "Invalid request (`unsupported_grant_type`, `invalid_scope`, or `invalid_target` for a `resource` this server does not issue tokens for)",
+                "Invalid request (`unsupported_grant_type`, `invalid_scope`, `invalid_grant`, `organization_required`, or `invalid_target` for a `resource` this server does not issue tokens for)",
               ...problemContent(),
             },
             "401": errRef("Unauthorized"),

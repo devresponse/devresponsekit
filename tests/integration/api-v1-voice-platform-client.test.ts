@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 
 /**
  * Registering DevResponse Voice's platform client through
- * `POST /api/v1/admin/oauth-clients` (ADR-0003; token spec rule 10), and
+ * `POST /api/v1/admin/oauth-clients` (ADR-0003; token spec rule 12), and
  * keeping its scope fixed on `PATCH /api/v1/admin/oauth-clients/{id}`.
  *
  * The real routes and `platformClientProblem` run, with the real

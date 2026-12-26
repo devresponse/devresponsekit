@@ -528,7 +528,7 @@ describe("resolveCallerDetailed — rejection reasons for the other paths", () =
   });
 });
 
-describe("resolveCaller — the platform scope (ADR-0003, token spec rule 10)", () => {
+describe("resolveCaller — the platform scope (ADR-0003, token spec rule 12)", () => {
   const PLATFORM = "platform.voice.lookup";
   const platformToken = (over: Record<string, unknown> = {}) =>
     verifiedToken({

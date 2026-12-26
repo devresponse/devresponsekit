@@ -24,7 +24,7 @@ type RouteContext = { params: Promise<{ id: string }> };
  * `ETag` derived from `updated_at` so clients can use `If-Match` for
  * optimistic concurrency on subsequent mutations (design §8.1).
  *
- * The platform client (ADR-0003, token spec rule 10) gets only
+ * The platform client (ADR-0003, token spec rule 12) gets only
  * `{ user: { id, primary_email, display_name } }`, and only for an active
  * person with an active membership in an active organization; anyone else is
  * 404. Every answer is audited as `voice.lookup`.

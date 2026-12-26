@@ -7,7 +7,7 @@ import { PLATFORM_VOICE_LOOKUP_SCOPE, isPlatformLookupScopeSet } from "@/lib/voi
 
 /**
  * Who may register DevResponse Voice's platform OAuth client, and in what
- * shape (ADR-0003; token spec rule 10: "one platform OAuth client, which only
+ * shape (ADR-0003; token spec rule 12: "one platform OAuth client, which only
  * a super admin can create and which holds their kit_scope and no other
  * scope").
  *

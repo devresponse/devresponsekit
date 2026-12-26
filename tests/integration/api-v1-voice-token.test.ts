@@ -40,6 +40,8 @@ const verifyApiKey = vi.fn();
 const isBetterAuthUserBanned = vi.fn();
 const getUserAccessContext = vi.fn();
 const getSessionByCookieValue = vi.fn();
+const verifyConnectedAppToken = vi.fn();
+const voiceOrganizationsOf = vi.fn();
 
 vi.mock("@/lib/env", () => ({
   getServerEnv: () => env,
@@ -55,6 +57,10 @@ vi.mock("@/lib/auth-status", async () => {
 });
 vi.mock("@/lib/auth-guard", () => ({
   getSessionByCookieValue: (...a: unknown[]) => getSessionByCookieValue(...a),
+}));
+vi.mock("@/lib/voice/connected-app.server", () => ({
+  verifyConnectedAppToken: (...a: unknown[]) => verifyConnectedAppToken(...a),
+  voiceOrganizationsOf: (...a: unknown[]) => voiceOrganizationsOf(...a),
 }));
 vi.mock("@/lib/http/rate-limit.server", () => ({
   consumeToken: () => ({ ok: true }),
@@ -160,6 +166,8 @@ beforeEach(async () => {
     isBetterAuthUserBanned,
     getUserAccessContext,
     getSessionByCookieValue,
+    verifyConnectedAppToken,
+    voiceOrganizationsOf,
   ])
     m.mockReset();
   env.VOICE_PUBLIC_ORIGIN = VOICE_ORIGIN;
@@ -271,7 +279,7 @@ describe("the session grant (rule 8)", () => {
     expect(getSessionByCookieValue).not.toHaveBeenCalled();
   });
 
-  it("mints for Voice only: no resource, or the kit's own, is invalid_target (rule 9)", async () => {
+  it("mints for Voice only: no resource, or the kit's own, is invalid_target (rule 11)", async () => {
     await problem(
       await POST(req({ grant_type: "session", session_token: "t", organization_id: ORG })),
       400,
@@ -285,7 +293,7 @@ describe("the session grant (rule 8)", () => {
   });
 });
 
-describe("the resource (rules 2 and 9)", () => {
+describe("the resource (rules 2 and 11)", () => {
   it("is Voice's origin plus /v1, and its audience is one string", async () => {
     const { claims } = await okToken(await POST(sessionGrant({ resource: `${VOICE}/` })));
     expect(claims.aud).toBe(spec.audience);
@@ -445,7 +453,7 @@ describe("the operator keys (rule 6)", () => {
   });
 });
 
-describe("the claims (rules 7 and 13)", () => {
+describe("the claims (rules 7 and 15)", () => {
   it("carry the kit user ID the user lookup accepts in sub, and a unique jti", async () => {
     const first = await okToken(await POST(sessionGrant()));
     const second = await okToken(await POST(sessionGrant()));
@@ -455,7 +463,7 @@ describe("the claims (rules 7 and 13)", () => {
   });
 });
 
-describe("the platform client at the token endpoint (rule 10)", () => {
+describe("the platform client at the token endpoint (rule 12)", () => {
   const PLATFORM = "platform.voice.lookup";
   const clientGrant = (extra: Record<string, string> = {}) =>
     req({ grant_type: "client_credentials", client_id: "c", client_secret: "s", ...extra });
@@ -503,5 +511,122 @@ describe("the platform client at the token endpoint (rule 10)", () => {
       expect(res.status).toBe(401);
       expect((await res.json()).code).toBe("invalid_client");
     }
+  });
+});
+
+describe("the token exchange for a connected app (rules 9 and 10)", () => {
+  const PLATFORM = {
+    clientRowId: "platform-1",
+    betterAuthUserId: "ba-super",
+    scopes: ["platform.voice.lookup"],
+    organizationId: null,
+  };
+  const HOME = { id: ORG, name: "Home" };
+  const SECOND = { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", name: "Second" };
+  const exchange = (extra: Record<string, string> = {}) =>
+    req({
+      grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
+      client_id: "voice",
+      client_secret: "s",
+      subject_token: "a.b.c",
+      subject_token_type: "urn:ietf:params:oauth:token-type:access_token",
+      resource: VOICE,
+      ...extra,
+    });
+  const subject = (connector = "organization") => ({
+    approvalId: "approval-1",
+    betterAuthUserId: "ba-1",
+    clientId: "https://claude.ai/app.json",
+    connector,
+  });
+
+  beforeEach(() => {
+    verifyClientCredentials.mockResolvedValue(PLATFORM);
+    verifyConnectedAppToken.mockResolvedValue(subject());
+    voiceOrganizationsOf.mockResolvedValue([HOME]);
+  });
+
+  it("mints a Voice token for the person, naming the approval as its source", async () => {
+    const { body, claims } = await okToken(await POST(exchange()));
+    expect(schema("connected_app_token_response").safeParse(body).success).toBe(true);
+    expect(claims).toMatchObject({
+      sub: APP_USER,
+      org: ORG,
+      cid: "connected_app:approval-1",
+      scope: VOICE_MEMBER_PERMISSION_KEYS.join(" "),
+    });
+    expect(body).toMatchObject({ organization: HOME, organizations: [HOME] });
+    // The person's own access, not the platform client's owner's.
+    expect(getUserAccessContext).toHaveBeenCalledWith("ba-1", { organizationId: ORG });
+    expect(auditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ eventType: "token.issued", actorBetterAuthUserId: "ba-1" }),
+    );
+  });
+
+  it("is only for Voice's platform client", async () => {
+    for (const client of [
+      null,
+      { ...PLATFORM, scopes: ["voice.*"] },
+      { ...PLATFORM, scopes: ["platform.voice.lookup", "voice.*"] },
+      { ...PLATFORM, organizationId: ORG },
+    ]) {
+      verifyClientCredentials.mockResolvedValue(client);
+      await problem(await POST(exchange()), 401, "invalid_client");
+    }
+    await problem(await POST(exchange({ client_secret: "" })), 401, "invalid_client");
+    expect(verifyConnectedAppToken).not.toHaveBeenCalled();
+  });
+
+  it("refuses a token it cannot verify, another token type and another resource", async () => {
+    await problem(await POST(exchange({ subject_token_type: "jwt" })), 400, "invalid_grant");
+    await problem(
+      await POST(exchange({ resource: "https://app.example.com/api/v1" })),
+      400,
+      "invalid_target",
+    );
+    verifyConnectedAppToken.mockResolvedValue(null);
+    await problem(await POST(exchange()), 400, "invalid_grant");
+  });
+
+  it("lists the organizations when there are several, and takes only one of them", async () => {
+    voiceOrganizationsOf.mockResolvedValue([HOME, SECOND]);
+    const res = await POST(exchange());
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as unknown;
+    expect(schema("organization_required").safeParse(body).success).toBe(true);
+    expect(body).toMatchObject({ organizations: [HOME, SECOND] });
+
+    const { claims } = await okToken(await POST(exchange({ organization_id: SECOND.id })));
+    expect(claims.org).toBe(SECOND.id);
+    await problem(await POST(exchange({ organization_id: OPERATOR_ORG })), 400, "invalid_grant");
+    await problem(await POST(exchange({ organization_id: "nope" })), 400, "invalid_grant");
+
+    voiceOrganizationsOf.mockResolvedValue([]);
+    await problem(await POST(exchange()), 400, "organization_required");
+  });
+
+  it("carries the operator keys through the operator connector only", async () => {
+    getUserAccessContext.mockResolvedValue(member([...VOICE_PERMISSION_KEYS]));
+    voiceOrganizationsOf.mockResolvedValue([{ id: OPERATOR_ORG, name: "Operator" }]);
+    const everyday = await okToken(await POST(exchange()));
+    expect(everyday.claims.org).toBe(OPERATOR_ORG);
+    expect(everyday.claims.scope).not.toContain("voice.ops.");
+
+    verifyConnectedAppToken.mockResolvedValue(subject("operator"));
+    const operator = await okToken(await POST(exchange({ organization_id: ORG })));
+    expect(operator.claims.org).toBe(OPERATOR_ORG);
+    expect(operator.claims.scope).toContain("voice.ops.manage");
+    expect(voiceOrganizationsOf).toHaveBeenLastCalledWith("ba-1", "operator", OPERATOR_ORG);
+
+    voiceOrganizationsOf.mockResolvedValue([]);
+    await problem(await POST(exchange()), 400, "invalid_grant");
+  });
+
+  it("refuses a banned or blocked person with invalid_grant", async () => {
+    isBetterAuthUserBanned.mockResolvedValue(true);
+    await problem(await POST(exchange()), 400, "invalid_grant");
+    isBetterAuthUserBanned.mockResolvedValue(false);
+    getUserAccessContext.mockResolvedValue(member([], { membershipStatus: "suspended" }));
+    await problem(await POST(exchange()), 400, "invalid_grant");
   });
 });

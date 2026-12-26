@@ -60,6 +60,8 @@ const DIRECT_CALLERS: Record<string, string> = {
     "resolves each MEMBER of the organization Voice looks up, bound to that organization; the caller is the platform client, never a cookie session",
   "lib/oauth-provider/account-check.server.ts":
     "token issue: resolves the person who approved an outside app (ADR-0004). A token request carries no cookie, and an impersonated session can approve nothing",
+  "lib/voice/connected-app.server.ts":
+    "token exchange: resolves the person who approved the app, bound to each organization they are in; the caller is Voice's platform client, never a cookie session",
   "app/api/v1/auth/token/route.ts":
     "mint path: resolves the principal against the credential's bound org, never a cookie",
 };

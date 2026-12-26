@@ -22,6 +22,8 @@ import {
 import { readImpersonatorId } from "@/lib/impersonation";
 import { isUuid } from "@/lib/uuid";
 import { VOICE_MAX_LIFETIME_SECONDS, isVoiceScopeRequest, voiceScope } from "@/lib/voice/token";
+import { ACCESS_TOKEN_TYPE, TOKEN_EXCHANGE_GRANT } from "@/lib/voice/connector";
+import type { VoiceOrganizationRef } from "@/lib/voice/connected-app.server";
 import { carriesPlatformLookupScope, isPlatformLookupScopeSet } from "@/lib/voice/platform-scope";
 import { audienceForResource, resolveRequestedResource } from "@/lib/api-auth/resources";
 import { normalizeScopes, scopesAuthorize } from "@/lib/api-auth/scopes";
@@ -45,6 +47,10 @@ export const dynamic = "force-dynamic";
  *     `resource=<VOICE_PUBLIC_ORIGIN>/v1`. Refused with 400 `invalid_grant`
  *     for an unknown or expired session, an impersonated one, a user who is
  *     not an active member of an active organization, or a banned user.
+ *   - token exchange (RFC 8693) — Voice's connectors only (ADR-0003): the
+ *     token of an app the person approved (ADR-0004) in `subject_token`, sent
+ *     by Voice's platform client. Refused with 400 `invalid_grant`, or 400
+ *     `organization_required` listing the organizations to choose from.
  *
  * A request naming Voice's resource gets a Voice token whatever the grant:
  * audience `devresponse-voice`, at most 900 s, `sub` the kit user ID
@@ -171,6 +177,8 @@ export const POST = withV1Route(async function POST(request: NextRequest) {
   let credentialExpiresAt: Date | null = null;
   // The Better Auth session's id, for the session grant only.
   let sessionId: string | null = null;
+  // The approval behind a connected app's token, for the token exchange only.
+  let connectedApp: ConnectedAppGrant | null = null;
 
   if (grantType === "client_credentials") {
     if (!body.client_id || !body.client_secret) {
@@ -240,9 +248,21 @@ export const POST = withV1Route(async function POST(request: NextRequest) {
     // `session:<id>` (below).
     credential = { kind: "api_key", id: "" };
     sessionId = session.session.id;
+  } else if (grantType === TOKEN_EXCHANGE_GRANT) {
+    const grant = await connectedAppGrant(request, body, env.VOICE_OPERATOR_ORG_ID ?? null);
+    if (grant instanceof Response) return grant;
+    connectedApp = grant;
+    principalBetterAuthUserId = grant.betterAuthUserId;
+    credentialScopes = [];
+    organizationId = grant.organization.id;
+    credentialLabel = grant.cid;
+    // Never used, as for a session: only Voice tokens are minted from it.
+    credential = { kind: "api_key", id: "" };
   } else {
     return problemResponse("unsupported_grant_type", 400, request, { headers: NO_STORE });
   }
+  // The two grants that carry a person's own authority, for Voice only.
+  const personal = sessionId !== null || connectedApp !== null;
 
   // Per-credential bucket, allocated only now that the credential verified:
   // a wrong-secret request never touches it, so a remote party holding only
@@ -261,9 +281,9 @@ export const POST = withV1Route(async function POST(request: NextRequest) {
   // resolution in resolveCaller).
   const access = await getUserAccessContext(principalBetterAuthUserId, { organizationId });
   if (decideSecureAccess(access.status, access.membershipStatus) !== "allow") {
-    if (sessionId !== null) {
+    if (personal) {
       return problemResponse("invalid_grant", 400, request, {
-        detail: "The session or organization is not valid for a token.",
+        detail: "The session, approval or organization is not valid for a token.",
         headers: NO_STORE,
       });
     }
@@ -290,9 +310,9 @@ export const POST = withV1Route(async function POST(request: NextRequest) {
       request,
       metadata: { grantType, credential: credentialLabel },
     });
-    if (sessionId !== null) {
+    if (personal) {
       return problemResponse("invalid_grant", 400, request, {
-        detail: "The session or organization is not valid for a token.",
+        detail: "The session, approval or organization is not valid for a token.",
         headers: NO_STORE,
       });
     }
@@ -307,14 +327,14 @@ export const POST = withV1Route(async function POST(request: NextRequest) {
   // VOICE_PUBLIC_ORIGIN, never from the request, and an unknown resource is
   // refused with the RFC's `invalid_target` rather than silently minted for
   // the default. Omitted → the v1 API audience, exactly what every
-  // pre-existing client already receives. The session grant mints for Voice
-  // only.
+  // pre-existing client already receives. The session grant and the
+  // token exchange mint for Voice only.
   const resource = resolveRequestedResource(
     body.resource,
     env.BETTER_AUTH_URL,
     env.VOICE_PUBLIC_ORIGIN,
   );
-  if (!resource || (sessionId !== null && resource.kind !== "voice")) {
+  if (!resource || (personal && resource.kind !== "voice")) {
     return problemResponse("invalid_target", 400, request, {
       detail: "The requested resource is not one this authorization server issues tokens for.",
       headers: NO_STORE,
@@ -322,7 +342,7 @@ export const POST = withV1Route(async function POST(request: NextRequest) {
   }
   const requested = normalizeScopes(body.scope);
 
-  // ADR-0003 (token spec rule 10): the platform client mints one thing, a kit
+  // ADR-0003 (token spec rule 12): the platform client mints one thing, a kit
   // v1 token carrying exactly `platform.voice.lookup`, which opens the two
   // Voice lookups and nothing else. No Voice token, no MCP token; and a
   // credential carrying the scope beside others, or bound to an organization,
@@ -351,14 +371,21 @@ export const POST = withV1Route(async function POST(request: NextRequest) {
       appUserId: access.appUserId,
       permissions: access.permissions,
       organizationId,
-      credentialScopes: sessionId !== null ? null : credentialScopes,
+      credentialScopes: personal ? null : credentialScopes,
       credentialExpiresAt,
-      cid: sessionId !== null ? `session:${sessionId}` : `${credential.kind}:${credential.id}`,
+      cid:
+        connectedApp?.cid ??
+        (sessionId !== null ? `session:${sessionId}` : `${credential.kind}:${credential.id}`),
       credentialLabel,
       requested,
       resource: resource.resource,
       ttlSeconds: env.API_JWT_ACCESS_TTL_SECONDS,
-      operatorOrgId: env.VOICE_OPERATOR_ORG_ID ?? null,
+      // The organization connector never carries an operator key.
+      operatorOrgId:
+        connectedApp?.connector === "organization" ? null : (env.VOICE_OPERATOR_ORG_ID ?? null),
+      extra: connectedApp
+        ? { organization: connectedApp.organization, organizations: connectedApp.organizations }
+        : {},
     });
   }
 
@@ -449,8 +476,81 @@ export const POST = withV1Route(async function POST(request: NextRequest) {
   );
 });
 
+interface ConnectedAppGrant {
+  betterAuthUserId: string;
+  connector: "organization" | "operator";
+  /** `connected_app:<approval id>`. */
+  cid: string;
+  organization: VoiceOrganizationRef;
+  organizations: VoiceOrganizationRef[];
+}
+
 /**
- * Mints a DevResponse Voice token (ADR-0003; token spec rules 1 to 9, 13).
+ * The token exchange (ADR-0003 "The connected-app exchange"): checks that the
+ * caller is Voice's platform client, that the app's token is for one of
+ * Voice's connectors and its approval still stands, and settles the
+ * organization. Everything the other grants check of the person follows in
+ * the route. The answer to a refusal, or the grant.
+ */
+async function connectedAppGrant(
+  request: NextRequest,
+  body: Record<string, string>,
+  operatorOrgId: string | null,
+): Promise<ConnectedAppGrant | Response> {
+  const client =
+    body.client_id && body.client_secret
+      ? await verifyClientCredentials(body.client_id, body.client_secret)
+      : null;
+  if (!client || client.organizationId !== null || !isPlatformLookupScopeSet(client.scopes)) {
+    return problemResponse("invalid_client", 401, request, { headers: NO_STORE });
+  }
+  const refused = () =>
+    problemResponse("invalid_grant", 400, request, {
+      detail: "The app's token or the organization is not valid for a Voice token.",
+      headers: NO_STORE,
+    });
+  const requestedOrg = body.organization_id ?? "";
+  if (!body.subject_token || body.subject_token_type !== ACCESS_TOKEN_TYPE) return refused();
+  if (requestedOrg !== "" && !isUuid(requestedOrg)) return refused();
+  // Loaded here, as for the session grant: it brings the Better Auth instance.
+  const { verifyConnectedAppToken, voiceOrganizationsOf } =
+    await import("@/lib/voice/connected-app.server");
+  const subject = await verifyConnectedAppToken(body.subject_token);
+  if (!subject) return refused();
+
+  const organizations = await voiceOrganizationsOf(
+    subject.betterAuthUserId,
+    subject.connector,
+    operatorOrgId,
+  );
+  const organization =
+    requestedOrg !== "" && subject.connector === "organization"
+      ? organizations.find((each) => each.id === requestedOrg)
+      : organizations.length === 1
+        ? organizations[0]
+        : undefined;
+  if (!organization) {
+    if (requestedOrg !== "" || subject.connector === "operator") return refused();
+    return problemResponse("organization_required", 400, request, {
+      detail:
+        organizations.length === 0
+          ? "This person can use Voice in no organization."
+          : "This person can use Voice in several organizations: name one in organization_id.",
+      extra: { organizations },
+      headers: NO_STORE,
+    });
+  }
+  return {
+    betterAuthUserId: subject.betterAuthUserId,
+    connector: subject.connector,
+    cid: `connected_app:${subject.approvalId}`,
+    organization,
+    organizations,
+  };
+}
+
+/**
+ * Mints a DevResponse Voice token (ADR-0003; token spec rules 1 to 11, 15).
  * The caller has verified the credential or session and that the person is an
  * active, unbanned member of `organizationId` (rule 1).
  */
@@ -470,6 +570,8 @@ async function mintVoiceToken(input: {
   resource: string;
   ttlSeconds: number;
   operatorOrgId: string | null;
+  /** Members the answer carries beside the token's own. */
+  extra: Record<string, unknown>;
 }) {
   const { request } = input;
   // A Voice token always names one organization (spec `token_claims.org`).
@@ -553,6 +655,7 @@ async function mintVoiceToken(input: {
       token_type: "Bearer",
       expires_in: minted.expiresInSeconds,
       scope: scopes.join(" "),
+      ...input.extra,
     },
     request,
     { headers: NO_STORE },

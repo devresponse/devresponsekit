@@ -5,8 +5,8 @@ import { decideSecureAccess, getUserAccessContext } from "@/lib/auth-status";
 import { ACTIVE_ORGANIZATION_STATUS } from "@/lib/validation/organizations";
 
 /**
- * What DevResponse Voice's two lookups answer (ADR-0003; token spec rules 11
- * to 13, schemas `organization_response` and `user_response`).
+ * What DevResponse Voice's two lookups answer (ADR-0003; token spec rules 13
+ * to 15, schemas `organization_response` and `user_response`).
  */
 
 /** The spec's `organization.name` and `user.display_name` limit. */

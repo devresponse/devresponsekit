@@ -409,6 +409,15 @@ The kit issues the tokens and answers the lookups DevResponse Voice uses (ADR-00
 
    The answer shows `clientId` and `clientSecret` once; put them in Voice's settings for its kit client, never anywhere else. A second registration is refused (`409`) while one is active. To rotate, use `POST /api/v1/admin/oauth-clients/{id}/rotate-secret`; to replace it, revoke it first.
 
+6. **Voice's connectors for Claude** (optional): let a person run Voice from Claude. Create the OAuth provider's tables (`pnpm db:auth:migrate`), then set, with your own Voice origin in both URLs:
+
+   ```bash
+   OAUTH_PROVIDER_ENABLED="1"
+   OAUTH_PROVIDER_RESOURCES='[{"resource":"https://api.voice.example.com/mcp/voice","name":"DevResponse Voice","scopes":{"voice.read":"See your calls, messages, contacts and settings","voice.write":"Change your settings, contacts and bookings, and place calls"}},{"resource":"https://api.voice.example.com/mcp/operator","name":"DevResponse Voice operator","scopes":{"voice.read":"See every customer and the platform's health","voice.write":"Change customers and platform settings"}}]'
+   ```
+
+   Each URL is `VOICE_PUBLIC_ORIGIN` followed by exactly `/mcp/voice` or `/mcp/operator`. Leave the second service out if nobody runs the platform from Claude. The platform client of step 5 must exist: Voice exchanges the app's token with it. What a person can do is still their roles' `voice.*` permissions, read again at each exchange.
+
 ### AI agent gateway (MCP)
 
 | Variable | Controls |

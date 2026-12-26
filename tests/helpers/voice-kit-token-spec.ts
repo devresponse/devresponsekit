@@ -13,6 +13,7 @@ export interface VoiceKitTokenSpec {
   algorithm: string;
   max_lifetime_seconds: number;
   resource_path: string;
+  connectors: { paths: Record<string, string>; scopes: string[] };
   endpoints: Record<string, { method: string; path: string; kit_scope?: string }>;
   permissions: Array<{ key: string; description: string }>;
   operator_permissions: string[];

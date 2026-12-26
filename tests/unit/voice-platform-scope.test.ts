@@ -12,8 +12,8 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/db/database", () => ({ db: {} }));
 
 /**
- * The platform scope's shape (ADR-0003; token spec rule 10) and the pure parts
- * of the organization lookup (rules 11 and 12).
+ * The platform scope's shape (ADR-0003; token spec rule 12) and the pure parts
+ * of the organization lookup (rules 13 and 14).
  */
 const spec = loadVoiceKitTokenSpec();
 
@@ -44,7 +44,7 @@ describe("platform.voice.lookup", () => {
 describe("the organization lookup's pure rules", async () => {
   const lookup = await import("@/lib/voice/organization-lookup.server");
 
-  it("maps the kit's statuses (rule 11)", () => {
+  it("maps the kit's statuses (rule 13)", () => {
     expect(lookup.voiceOrganizationStatus("active")).toBe("active");
     for (const s of ["pending", "suspended", "archived"]) {
       expect(lookup.voiceOrganizationStatus(s)).toBe("suspended");
@@ -52,7 +52,7 @@ describe("the organization lookup's pure rules", async () => {
     expect(spec.organization_statuses).toEqual(["active", "suspended", "deleted"]);
   });
 
-  it("files members into the three lists by permission (rule 12)", () => {
+  it("files members into the three lists by permission (rule 14)", () => {
     expect(lookup.voiceRoles(["voice.credentials.manage"])).toEqual({
       owner: true,
       billingManager: false,

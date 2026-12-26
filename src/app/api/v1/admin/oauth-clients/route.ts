@@ -126,7 +126,7 @@ export const POST = withV1Route(async function POST(request: NextRequest) {
     return problemResponse("invalid_request", 400, request, { requestId: grant.requestId });
   }
 
-  // ADR-0003 (token spec rule 10): DevResponse Voice's platform client takes
+  // ADR-0003 (token spec rule 12): DevResponse Voice's platform client takes
   // its own path. Its scope is outside the catalog, so the ordinary path below
   // would refuse it anyway; this one says why, and registers it only for a
   // super admin at a browser, alone, once.

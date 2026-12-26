@@ -131,7 +131,7 @@ export interface ResolveCallerOptions {
    */
   expectedAudience?: string | string[];
   /**
-   * ADR-0003 (token spec rule 10): admit a token carrying the platform scope
+   * ADR-0003 (token spec rule 12): admit a token carrying the platform scope
    * `platform.voice.lookup`. Only the two Voice lookups pass it. Everywhere
    * else such a credential does not resolve at all, so no other route, guard
    * or gateway can be reached with it, whatever it checks afterwards.

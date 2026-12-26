@@ -7,7 +7,7 @@ import { PLATFORM_VOICE_LOOKUP_SCOPE } from "@/lib/voice/platform-scope";
 
 /**
  * DB-BACKED tests for DevResponse Voice's organization lookup (ADR-0003; token
- * spec rules 10 to 12) and migration 0004:
+ * spec rules 12 to 14) and migration 0004:
  *
  *   - deleting an organization records its ID and last name in the same
  *     transaction, and a rolled-back deletion records nothing;
@@ -178,7 +178,7 @@ describe("the deleted-organization record (0004)", () => {
   });
 });
 
-describe("the organization's people (rule 12)", () => {
+describe("the organization's people (rule 14)", () => {
   it("lists members by what they hold now, directly or through a group", async () => {
     const org = await newOrg("people");
     const owner = await newUser("owner");

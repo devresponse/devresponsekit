@@ -152,6 +152,15 @@ of 2.0.0's list below. Each entry names what to carry over.
 
 ### Added
 
+- **Voice's connectors for Claude (ADR-0003, token spec version 4).** The token
+  endpoint takes the RFC 8693 token exchange from DevResponse Voice's platform
+  client: the token of an app a person approved for one of Voice's two
+  connectors becomes a Voice token with that person's own `voice.*` keys. The
+  approval is read each time, so disconnecting the app stops new tokens at
+  once; one already issued ends within 15 minutes. The
+  operator keys go only through the operator connector. Needs the OAuth
+  provider and its two services set (`docs/configuration.md`, "Connecting
+  Voice", step 6); nothing changes without them.
 - **Apps a person approves, such as Claude and ChatGPT (ADR-0004).** With
   `OAUTH_PROVIDER_ENABLED`, the kit is an OAuth 2.1 authorization server for
   the services in `OAUTH_PROVIDER_RESOURCES`: an app sends the person to an

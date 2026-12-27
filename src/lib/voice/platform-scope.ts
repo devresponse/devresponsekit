@@ -1,5 +1,5 @@
 /**
- * The platform OAuth client's one scope (ADR-0003; token spec rule 10,
+ * The platform OAuth client's one scope (ADR-0003; token spec rule 12,
  * docs/contracts/voice/kit-token.json `endpoints.organization.kit_scope`).
  *
  * DevResponse Voice reads `GET /api/v1/organizations/{id}` and
@@ -29,7 +29,7 @@ export function carriesPlatformLookupScope(scopes: ReadonlyArray<string> | null)
 
 /**
  * True when `scopes` is exactly the platform scope: the only shape a platform
- * client may have (rule 10, "holds their kit_scope and no other scope").
+ * client may have (rule 12, "holds their kit_scope and no other scope").
  */
 export function isPlatformLookupScopeSet(scopes: ReadonlyArray<string> | null): boolean {
   return scopes !== null && scopes.length === 1 && scopes[0] === PLATFORM_VOICE_LOOKUP_SCOPE;

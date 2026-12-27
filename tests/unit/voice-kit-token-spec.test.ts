@@ -19,9 +19,9 @@ import { loadVoiceKitTokenSpec } from "../helpers/voice-kit-token-spec";
  * tests read their rules and schemas from this same copy.
  */
 const VOICE_KIT_TOKEN_SPEC = {
-  version: 3,
-  voiceCommit: "2d9a15b6641d578c0375e9b5a708b1f24bbbe0ab",
-  sha256: "290a53faf4b96f73a1410605b74ee7b528f702111b41f5b5a534817b3d38097f",
+  version: 4,
+  voiceCommit: "f97a060a1ac5bf4fb553239f26e99d9f6b48405f",
+  sha256: "8f1cc3e1fdf1bc90eee7492dab71e8bb4391ef725edb64b08bd67ea046c1280b",
 } as const;
 
 const SPEC_DIR = path.resolve(__dirname, "../../docs/contracts/voice");

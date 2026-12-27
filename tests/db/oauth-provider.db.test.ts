@@ -17,24 +17,42 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
  *
  * Driven by `pnpm test:db`. Fixtures use `__dbtest_oauthp_` and clean up.
  */
-const { PREFIX, ORIGIN, SERVICE, OTHER_SERVICE, documents } = vi.hoisted(() => {
-  const SERVICE = "https://notes.dbtest.example/mcp";
-  const OTHER_SERVICE = "https://calendar.dbtest.example/mcp";
-  process.env.OAUTH_PROVIDER_ENABLED = "1";
-  process.env.OAUTH_PROVIDER_CLIENT_HOSTS = "agent.dbtest.example";
-  process.env.OAUTH_PROVIDER_RESOURCES = JSON.stringify([
-    { resource: SERVICE, name: "Notes", scopes: { "notes.write": "Write notes" } },
-    { resource: OTHER_SERVICE, name: "Calendar", scopes: { "calendar.read": "Read events" } },
-  ]);
-  process.env.AUTH_RATE_LIMIT_DISABLED = "1";
-  return {
-    PREFIX: "__dbtest_oauthp_",
-    ORIGIN: new URL(process.env.BETTER_AUTH_URL ?? "http://localhost:3000").origin,
-    SERVICE,
-    OTHER_SERVICE,
-    documents: { fetched: [] as string[] },
-  };
-});
+const { PREFIX, ORIGIN, SERVICE, OTHER_SERVICE, VOICE, OPERATOR_ORG, documents } = vi.hoisted(
+  () => {
+    const SERVICE = "https://notes.dbtest.example/mcp";
+    const OTHER_SERVICE = "https://calendar.dbtest.example/mcp";
+    const VOICE = "https://voice.dbtest.example";
+    const crypto = process.getBuiltinModule("node:crypto");
+    const OPERATOR_ORG = crypto.randomUUID();
+    process.env.VOICE_PUBLIC_ORIGIN = VOICE;
+    process.env.VOICE_OPERATOR_ORG_ID = OPERATOR_ORG;
+    process.env.API_JWT_ENABLED = "1";
+    process.env.API_JWT_PRIVATE_KEY = JSON.stringify(
+      crypto.generateKeyPairSync("ed25519").privateKey.export({ format: "jwk" }),
+    );
+    process.env.OAUTH_PROVIDER_ENABLED = "1";
+    process.env.OAUTH_PROVIDER_CLIENT_HOSTS = "agent.dbtest.example";
+    process.env.OAUTH_PROVIDER_RESOURCES = JSON.stringify([
+      { resource: SERVICE, name: "Notes", scopes: { "notes.write": "Write notes" } },
+      { resource: OTHER_SERVICE, name: "Calendar", scopes: { "calendar.read": "Read events" } },
+      ...["voice", "operator"].map((path) => ({
+        resource: `${VOICE}/mcp/${path}`,
+        name: `Voice ${path}`,
+        scopes: { "voice.read": "See", "voice.write": "Change" },
+      })),
+    ]);
+    process.env.AUTH_RATE_LIMIT_DISABLED = "1";
+    return {
+      PREFIX: "__dbtest_oauthp_",
+      ORIGIN: new URL(process.env.BETTER_AUTH_URL ?? "http://localhost:3000").origin,
+      SERVICE,
+      OTHER_SERVICE,
+      VOICE,
+      OPERATOR_ORG,
+      documents: { fetched: [] as string[] },
+    };
+  },
+);
 
 /** The routes read the session through `next/headers`: here, those of the call. */
 const requestHeaders = vi.hoisted(() => ({ current: new Headers() }));
@@ -70,6 +88,8 @@ const { buildUserDataExport } = await import("@/lib/user-data/export.server");
 const { setSignupProvisioningSuppressed } = await import("@/lib/auth-signup-provisioning");
 const decisionRoute = await import("@/app/api/account/connected-apps/route");
 const disconnectRoute = await import("@/app/api/account/connected-apps/[id]/route");
+const { createOauthClient } = await import("@/lib/api-auth/oauth-clients.server");
+const tokenRoute = await import("@/app/api/v1/auth/token/route");
 const metadataRoute = await import("@/app/.well-known/oauth-authorization-server/api/auth/route");
 
 const CLIENT = `https://agent.dbtest.example/${PREFIX}client.json`;
@@ -206,9 +226,12 @@ async function approvalQuery(
   return location.slice(location.indexOf("?") + 1);
 }
 
-async function approvedCode(person: Person): Promise<string> {
+async function approvedCode(
+  person: Person,
+  overrides?: Record<string, string | null>,
+): Promise<string> {
   const res = await decide(
-    { accept: true, query: await approvalQuery(person) },
+    { accept: true, query: await approvalQuery(person, overrides) },
     { cookie: person.cookie },
   );
   expect(res.status).toBe(200);
@@ -217,16 +240,16 @@ async function approvedCode(person: Person): Promise<string> {
   return new URL(url).searchParams.get("code")!;
 }
 
-const exchange = (code: string) =>
+const exchange = (code: string, resource = SERVICE) =>
   token({
     grant_type: "authorization_code",
     code,
     redirect_uri: CALLBACK,
     code_verifier: verifier,
-    resource: SERVICE,
+    resource,
   });
-const refresh = (refreshToken: string) =>
-  token({ grant_type: "refresh_token", refresh_token: refreshToken, resource: SERVICE });
+const refresh = (refreshToken: string, resource = SERVICE) =>
+  token({ grant_type: "refresh_token", refresh_token: refreshToken, resource });
 
 async function connect(person: Person): Promise<Tokens> {
   const res = await exchange(await approvedCode(person));
@@ -265,8 +288,17 @@ async function cleanup(): Promise<void> {
     await sql`set local app.audit_retention = 'on'`.execute(trx);
     await trx.deleteFrom("app_audit_events").where("app_user_id", "in", users).execute();
   });
+  await db.deleteFrom("app_oauth_clients").where("name", "like", `${PREFIX}%`).execute();
+  await db.deleteFrom("app_user_roles").where("app_user_id", "in", users).execute();
   await db.deleteFrom("app_organization_memberships").where("app_user_id", "in", users).execute();
   await db.deleteFrom("app_users").where("primary_email", "like", `${PREFIX}%`).execute();
+  await db
+    .deleteFrom("app_role_permissions")
+    .where("role_id", "in", (eb) =>
+      eb.selectFrom("app_roles").select("id").where("key", "like", `${PREFIX}%`),
+    )
+    .execute();
+  await db.deleteFrom("app_roles").where("key", "like", `${PREFIX}%`).execute();
   await db.deleteFrom("app_organizations").where("slug", "like", "dbtest-oauthp-%").execute();
   // The vendor's rows of the fixtures; approvals and tokens go with them.
   await pgPool.query(`delete from "user" where "email" like $1`, [`${PREFIX}%`]);
@@ -294,7 +326,7 @@ afterAll(async () => {
   await cleanup();
   // Only at the end: the plugin seeds the configured services when it starts.
   await pgPool.query(`delete from "oauthResource" where "identifier" = any($1)`, [
-    [SERVICE, OTHER_SERVICE],
+    [SERVICE, OTHER_SERVICE, `${VOICE}/mcp/voice`, `${VOICE}/mcp/operator`],
   ]);
   await pgPool.end();
 });
@@ -581,6 +613,188 @@ describe("shutting an app out", () => {
   });
 });
 
+/**
+ * DevResponse Voice's connectors (ADR-0003, "The connected-app exchange"): the
+ * app's token, issued by the real provider, against a Voice token for the
+ * person's own keys.
+ */
+describe("exchanging the app's token for a Voice token", () => {
+  const HOME = `${VOICE}/mcp/voice`;
+  const OPERATOR = `${VOICE}/mcp/operator`;
+  let platform: { clientId: string; clientSecret: string };
+  let calls = 0;
+
+  async function newOrganization(name: string, id?: string): Promise<string> {
+    const row = await db
+      .insertInto("app_organizations")
+      .values({ ...(id ? { id } : {}), slug: `dbtest-oauthp-${randomUUID()}`, name })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    return row.id;
+  }
+
+  async function give(person: Person, orgId: string, keys: string[]): Promise<void> {
+    await db
+      .insertInto("app_organization_memberships")
+      .values({ app_user_id: person.appId, organization_id: orgId, status: "active" })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+    const role = await db
+      .insertInto("app_roles")
+      .values({ organization_id: orgId, key: `${PREFIX}${randomUUID()}`, name: "Voice test" })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const permissions = await db
+      .selectFrom("app_permissions")
+      .select("id")
+      .where("key", "in", keys)
+      .execute();
+    expect(permissions).toHaveLength(keys.length);
+    await db
+      .insertInto("app_role_permissions")
+      .values(permissions.map(({ id }) => ({ role_id: role.id, permission_id: id })))
+      .execute();
+    await db
+      .insertInto("app_user_roles")
+      .values({ app_user_id: person.appId, role_id: role.id, organization_id: orgId })
+      .execute();
+  }
+
+  async function connectVoice(person: Person, resource = HOME): Promise<Tokens> {
+    const scope = "voice.read voice.write offline_access";
+    const res = await exchange(await approvedCode(person, { resource, scope }), resource);
+    expect(res.status).toBe(200);
+    return (await res.json()) as Tokens;
+  }
+
+  async function swap(subjectToken: string, extra: Record<string, string> = {}) {
+    const res = await tokenRoute.POST(
+      new NextRequest(`${ORIGIN}/api/v1/auth/token`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/x-www-form-urlencoded",
+          // Its own address, for the endpoint's per-address limit.
+          "x-forwarded-for": `10.0.0.${++calls}`,
+        },
+        body: new URLSearchParams({
+          grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
+          client_id: platform.clientId,
+          client_secret: platform.clientSecret,
+          subject_token: subjectToken,
+          subject_token_type: "urn:ietf:params:oauth:token-type:access_token",
+          resource: `${VOICE}/v1`,
+          ...extra,
+        }).toString(),
+      }),
+    );
+    const body = (await res.json()) as Record<string, unknown>;
+    const claims =
+      typeof body.access_token === "string"
+        ? (JSON.parse(
+            Buffer.from(body.access_token.split(".")[1]!, "base64url").toString(),
+          ) as Record<string, unknown>)
+        : null;
+    return { status: res.status, body, claims };
+  }
+
+  beforeAll(async () => {
+    await newOrganization("Operator", OPERATOR_ORG);
+    const client = await createOauthClient({
+      serviceAppUserId: admin.appId,
+      organizationId: null,
+      name: `${PREFIX}voice`,
+      scopes: ["platform.voice.lookup"],
+      createdByAppUserId: admin.appId,
+    });
+    platform = { clientId: client.client_id, clientSecret: client.clientSecret };
+  });
+
+  it("carries the person's keys in their only Voice organization", async () => {
+    const person = await newPerson();
+    const { access_token } = await connectVoice(person);
+    // A member with no Voice key has nowhere to use it.
+    const none = await swap(access_token);
+    expect(none).toMatchObject({
+      status: 400,
+      body: { code: "organization_required", organizations: [] },
+    });
+
+    await give(person, organizationId, ["voice.calls.read", "voice.agents.manage"]);
+    const { status, body, claims } = await swap(access_token);
+    expect(status).toBe(200);
+    const [app] = await listConnectedApps(person.authId);
+    expect(claims).toMatchObject({
+      aud: "devresponse-voice",
+      sub: person.appId,
+      org: organizationId,
+      cid: `connected_app:${app!.id}`,
+    });
+    expect(String(claims!.scope).split(" ").sort()).toEqual([
+      "voice.agents.manage",
+      "voice.calls.read",
+    ]);
+    expect(body.organization).toEqual({ id: organizationId, name: "OAuth provider test" });
+  });
+
+  it("asks which organization when there are several", async () => {
+    const person = await newPerson();
+    const second = await newOrganization("Second");
+    const stranger = await newOrganization("Stranger");
+    await give(person, organizationId, ["voice.calls.read"]);
+    await give(person, second, ["voice.calls.read"]);
+    const { access_token } = await connectVoice(person);
+    expect((await swap(access_token)).body).toMatchObject({
+      code: "organization_required",
+      organizations: [{ id: organizationId }, { id: second, name: "Second" }],
+    });
+    expect((await swap(access_token, { organization_id: second })).claims?.org).toBe(second);
+    expect((await swap(access_token, { organization_id: stranger })).body.code).toBe(
+      "invalid_grant",
+    );
+  });
+
+  it("stops at once when the person disconnects the app or is banned", async () => {
+    const person = await newPerson();
+    await give(person, organizationId, ["voice.calls.read"]);
+    const { access_token } = await connectVoice(person);
+    const ctx = await auth.$context;
+    await ctx.internalAdapter.updateUser(person.authId, { banned: true });
+    expect((await swap(access_token)).status).toBe(400);
+    await ctx.internalAdapter.updateUser(person.authId, { banned: false });
+    expect((await swap(access_token)).status).toBe(200);
+    const [app] = await listConnectedApps(person.authId);
+    expect((await disconnect(app!.id, person.cookie)).status).toBe(200);
+    expect((await swap(access_token)).body.code).toBe("invalid_grant");
+  });
+
+  it("refuses a token for another service, a kit token and a changed one", async () => {
+    const person = await newPerson();
+    await give(person, organizationId, ["voice.calls.read"]);
+    const notes = await connect(person);
+    const voice = await connectVoice(person);
+    const issued = (await swap(voice.access_token)).body.access_token as string;
+    for (const bad of [notes.access_token, issued, `${voice.access_token.slice(0, -4)}AAAA`, "x"]) {
+      expect((await swap(bad)).body.code).toBe("invalid_grant");
+    }
+    expect((await swap(voice.access_token, { client_secret: "wrong" })).status).toBe(401);
+  });
+
+  it("keeps the operator keys to the operator connector, and both stay connected", async () => {
+    const person = await newPerson();
+    await give(person, OPERATOR_ORG, ["voice.calls.read", "voice.ops.read"]);
+    const everyday = await connectVoice(person);
+    const operator = await connectVoice(person, OPERATOR);
+    expect((await swap(everyday.access_token)).claims?.scope).toBe("voice.calls.read");
+    const { claims } = await swap(operator.access_token);
+    expect(claims?.org).toBe(OPERATOR_ORG);
+    expect(String(claims?.scope)).toContain("voice.ops.read");
+    // Approving the second connector does not end the first.
+    const renewed = await refresh(everyday.refresh_token, HOME);
+    expect(renewed.status).toBe(200);
+    expect((await swap(((await renewed.json()) as Tokens).access_token)).status).toBe(200);
+  });
+});
+
 describe("around the edges", () => {
   it("publishes metadata Claude and ChatGPT can use, naming nothing that is closed", async () => {
     const res = await metadataRoute.GET();
@@ -597,7 +811,13 @@ describe("around the edges", () => {
       authorization_response_iss_parameter_supported: true,
     });
     expect(metadata.token_endpoint_auth_methods_supported).toContain("none");
-    expect(metadata.scopes_supported).toEqual(["offline_access", "notes.write", "calendar.read"]);
+    expect(metadata.scopes_supported).toEqual([
+      "offline_access",
+      "notes.write",
+      "calendar.read",
+      "voice.read",
+      "voice.write",
+    ]);
 
     for (const [field, value] of Object.entries(metadata)) {
       if (!/_endpoint$|^jwks_uri$/.test(field)) continue;

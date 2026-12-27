@@ -12,8 +12,8 @@ type RouteContext = { params: Promise<{ id: string }> };
 /**
  * GET /api/v1/organizations/[id]
  *
- * DevResponse Voice's organization lookup (ADR-0003; token spec rules 10 to
- * 13, schema `organization_response`). Only the platform client reads it: by
+ * DevResponse Voice's organization lookup (ADR-0003; token spec rules 12 to
+ * 15, schema `organization_response`). Only the platform client reads it: by
  * ID, any organization, no listing. It answers the organization's name and
  * Voice status, and the three lists of people Voice emails, worked out from
  * permissions now. A deleted organization is 200 with status `deleted`, from

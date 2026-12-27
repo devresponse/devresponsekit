@@ -270,6 +270,19 @@ describe("POST /api/sso/consume — confirmed sign-in (P2-2)", () => {
     );
   });
 
+  it.each([
+    ["/en/app/workspace?tab=2", "/en/app/workspace?tab=2"],
+    ["/en/sign-in", "/fr/app/dashboard"],
+    ["/api/v1/me", "/fr/app/dashboard"],
+    ["//evil.example/x", "/fr/app/dashboard"],
+  ])("lands on the token's returnTo %j as %j", async (returnTo, landing) => {
+    verifyMock.mockResolvedValue({ payload: { ...PAYLOAD, returnTo } });
+    consumeMock.mockResolvedValue("consumed");
+    const res = await POST(postRequest("abc"));
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe(`http://localhost${landing}`);
+  });
+
   it("rejects replayed nonces with 401 and audits the reason", async () => {
     verifyMock.mockResolvedValue({ payload: PAYLOAD });
     consumeMock.mockResolvedValue("replayed");

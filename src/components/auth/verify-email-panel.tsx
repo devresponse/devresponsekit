@@ -6,6 +6,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 export interface VerifyEmailPanelProps {
   /** Locale used to build the post-verification destination. */
   locale: string;
+  /** Whether the organization's sign-up policy has an administrator review new accounts. */
+  needsApproval: boolean;
+  /** The organization scope of the sign-up, carried on to the sign-in page. */
+  org?: string;
+  /** Sanitized destination of the sign-up, carried on to the sign-in page. */
+  returnTo?: string;
   className?: string;
 }
 
@@ -24,8 +30,18 @@ export interface VerifyEmailPanelProps {
  * an explicit "proceed to login" step, rather than dropping them onto a secure
  * page. The resend link below carries the same confirmation destination.
  */
-export function VerifyEmailPanel({ locale, className }: VerifyEmailPanelProps) {
+export function VerifyEmailPanel({
+  locale,
+  needsApproval,
+  org,
+  returnTo,
+  className,
+}: VerifyEmailPanelProps) {
   const t = useTranslations("auth");
+  const query = new URLSearchParams({
+    ...(org ? { org } : {}),
+    ...(returnTo ? { returnTo } : {}),
+  }).toString();
   return (
     <Card className={`w-full ${className ?? ""}`.trim()}>
       <CardHeader>
@@ -34,10 +50,14 @@ export function VerifyEmailPanel({ locale, className }: VerifyEmailPanelProps) {
       <CardContent className="space-y-4">
         <Alert>
           <AlertTitle>{t("verifyEmailTitle")}</AlertTitle>
-          <AlertDescription>{t("verifyEmailDescription")}</AlertDescription>
+          <AlertDescription>
+            {t(needsApproval ? "verifyEmailDescription" : "verifyEmailDescriptionNoReview")}
+          </AlertDescription>
         </Alert>
         <p className="text-muted-foreground text-sm">{t("verifyEmailResendPrompt")}</p>
-        <ResendVerificationForm callbackUrl={`/${locale}/verify-email/confirmed`} />
+        <ResendVerificationForm
+          callbackUrl={`/${locale}/verify-email/confirmed${query ? `?${query}` : ""}`}
+        />
       </CardContent>
     </Card>
   );

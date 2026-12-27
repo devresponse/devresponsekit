@@ -97,4 +97,21 @@ describe("SignUpForm", () => {
     expect(screen.getByText(/joining Acme Invited/i)).toBeInTheDocument();
     expect(screen.queryByText(/create your account for acme/i)).toBeNull();
   });
+
+  it("hands its destination and scope to the sign-in link", () => {
+    const returnTo = "/en/sso/launch?applicationId=shop&locale=en";
+    renderWithIntl(
+      <SignUpForm
+        locale="en"
+        returnTo={returnTo}
+        socialProviders={[]}
+        organization={{ id: "o-1", slug: "acme", name: "Acme" }}
+      />,
+    );
+    const href = screen
+      .getByRole("link", { name: /already have an account/i })
+      .getAttribute("href")!;
+    const query = new URL(href, "https://kit.test").searchParams;
+    expect(Object.fromEntries(query)).toEqual({ org: "acme", returnTo });
+  });
 });

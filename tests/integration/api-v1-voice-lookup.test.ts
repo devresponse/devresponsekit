@@ -4,7 +4,7 @@ import { z } from "zod";
 import { loadVoiceKitTokenSpec } from "../helpers/voice-kit-token-spec";
 
 /**
- * DevResponse Voice's two lookups (ADR-0003; token spec rules 10 to 13):
+ * DevResponse Voice's two lookups (ADR-0003; token spec rules 12 to 15):
  * `GET /api/v1/organizations/{id}` and the platform path of
  * `GET /api/v1/users/{id}`. The real routes and the real platform guard run;
  * the caller resolver, the client row, the readers and the audit are mocked.
@@ -126,7 +126,7 @@ beforeEach(() => {
   });
 });
 
-describe("GET /api/v1/organizations/{id} (rules 10 to 12)", () => {
+describe("GET /api/v1/organizations/{id} (rules 12 to 14)", () => {
   it("answers the platform client with the spec's organization_response, and audits it", async () => {
     const res = await getOrganization(ORG);
     expect(res.status).toBe(200);
@@ -146,7 +146,7 @@ describe("GET /api/v1/organizations/{id} (rules 10 to 12)", () => {
     );
   });
 
-  it("answers a deleted organization with 200 and status deleted (rule 11)", async () => {
+  it("answers a deleted organization with 200 and status deleted (rule 13)", async () => {
     readVoiceOrganization.mockResolvedValue({
       ...ACTIVE_ORG,
       status: "deleted",
@@ -229,7 +229,7 @@ describe("GET /api/v1/organizations/{id} (rules 10 to 12)", () => {
   });
 });
 
-describe("GET /api/v1/users/{id}, the platform path (rules 10 and 13)", () => {
+describe("GET /api/v1/users/{id}, the platform path (rules 12 and 15)", () => {
   it("answers the platform client with the spec's user_response", async () => {
     const res = await getUser(USER);
     expect(res.status).toBe(200);

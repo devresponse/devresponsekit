@@ -21,7 +21,9 @@ import { signUpSchema, type SignUpInput } from "@/lib/validation/auth";
 export interface EmailPasswordSignUpFormProps {
   /** Localized "check your inbox" page shown immediately after sign-up. */
   verifyEmailHref: string;
-  /** Post-verification destination, carried as the Better Auth `callbackURL`. */
+  /** Localized "email verified" page the emailed link lands on. */
+  emailVerifiedHref: string;
+  /** Where a sign-up that needs no verification goes once it is signed in. */
   postVerifyHref: string;
   /**
    * Invitation secret riding the sign-up body. The server pre-verifies
@@ -51,7 +53,8 @@ export interface EmailPasswordSignUpFormProps {
  *     creates the account and emails a verification link but does NOT start
  *     a session, so on success the user is sent to the localized
  *     verify-email page. Clicking the emailed link verifies the address and
- *     lands them at `postVerifyHref`.
+ *     lands them at `emailVerifiedHref`, whose sign-in link carries the
+ *     original destination on.
  *   - Verification waived by the org: the server pre-verifies the account at
  *     creation (visible as `user.emailVerified` in the sign-up response).
  *     Sign-up still never starts a session while the global
@@ -61,6 +64,7 @@ export interface EmailPasswordSignUpFormProps {
  */
 export function EmailPasswordSignUpForm({
   verifyEmailHref,
+  emailVerifiedHref,
   postVerifyHref,
   invitationToken,
   invitedEmail,
@@ -92,7 +96,7 @@ export function EmailPasswordSignUpForm({
         email: values.email,
         password: values.password,
         name: values.name.trim(),
-        callbackURL: `${verifyEmailHref}/confirmed`,
+        callbackURL: emailVerifiedHref,
         ...(invitationToken ? { invitationToken } : {}),
         ...(organizationHint ? { organizationHint } : {}),
       };

@@ -1,6 +1,8 @@
+import { redirect } from "next/navigation";
 import { SignUpForm, type SignUpInvitation } from "@/components/auth/sign-up-form";
 import { LocaleSwitcher } from "@/components/i18n/locale-switcher";
 import { isSupportedLocale, type SupportedLocale } from "@/config/i18n-config";
+import { appReturnRedirectQuery } from "@/lib/app-return.server";
 import { enabledSocialProviders } from "@/lib/auth";
 import { findValidInvitationByToken } from "@/lib/invitations.server";
 import { resolveOrganizationByIdentifier } from "@/lib/org-lookup.server";
@@ -16,6 +18,9 @@ export default async function SignUpPage({
   const { locale } = await params;
   const sp = await searchParams;
   const safeLocale: SupportedLocale = isSupportedLocale(locale) ? locale : "en";
+  // An application may name its own URL as `returnTo`; see the helper.
+  const appReturn = await appReturnRedirectQuery(sp, safeLocale);
+  if (appReturn) redirect(`/${safeLocale}/sign-up?${appReturn}`);
   const rawReturn = typeof sp.returnTo === "string" ? sp.returnTo : null;
   const returnTo = getSafeReturnToInLocale(rawReturn, safeLocale);
 

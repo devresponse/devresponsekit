@@ -18,7 +18,7 @@ import {
 /**
  * The guard of DevResponse Voice's two lookups, `GET /api/v1/organizations/{id}`
  * and the platform path of `GET /api/v1/users/{id}` (ADR-0003; token spec
- * rule 10).
+ * rule 12).
  *
  * The caller must be a kit access token minted from THE platform OAuth client:
  * an active client with no organization whose stored scopes are exactly
@@ -148,7 +148,7 @@ async function platformCallerProblem(caller: ResolvedCaller): Promise<string | n
   return null;
 }
 
-/** Records one answered lookup (rule 10, "records every use"). */
+/** Records one answered lookup (rule 12, "records every use"). */
 export async function auditPlatformLookup(
   request: NextRequest,
   grant: PlatformLookupGrant,

@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Separator } from "@/components/ui/separator";
 import type { SupportedLocale } from "@/config/i18n-config";
 import type { OrganizationRef } from "@/lib/org-lookup.server";
+import { explicitReturnTo } from "@/lib/safe-return-to";
 import { buildActiveOrgApplyPath } from "@/lib/scoped-auth";
 import type { SocialProvider } from "@/lib/social-providers";
 
@@ -56,6 +57,14 @@ export function SignInForm({
     ? buildActiveOrgApplyPath(organization.slug, returnTo)
     : returnTo;
 
+  // Someone sent here by an application may have no account yet: creating one
+  // must still end where they were going.
+  const destination = explicitReturnTo(returnTo, locale);
+  const signUpQuery = {
+    ...(organization ? { org: organization.slug } : {}),
+    ...(destination ? { returnTo: destination } : {}),
+  };
+
   return (
     <Card className="w-full max-w-md">
       <CardHeader>
@@ -97,11 +106,7 @@ export function SignInForm({
             {t("forgotPassword")}
           </LocaleLink>
           <LocaleLink
-            href={
-              organization
-                ? { pathname: "/sign-up", query: { org: organization.slug } }
-                : "/sign-up"
-            }
+            href={{ pathname: "/sign-up", query: signUpQuery }}
             locale={locale}
             className="underline-offset-2 hover:underline"
           >

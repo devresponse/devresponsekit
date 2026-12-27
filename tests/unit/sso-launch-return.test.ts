@@ -168,6 +168,11 @@ describe("parseAppReturnPath", () => {
     expect(parseAppReturnPath(value)).toBeNull();
   });
 
+  it("accepts a path of exactly 1,024 characters", () => {
+    const longest = `/${"a".repeat(1023)}`;
+    expect(parseAppReturnPath(longest)).toBe(longest);
+  });
+
   it("rides both launch paths, survives the sanitizer, and is dropped when bad", () => {
     const page = buildSsoLaunchReturnPath(VALID_ID, "en", "/offers?a=1&b=2")!;
     expect(getSafeReturnTo(page, "en")).toBe(page);

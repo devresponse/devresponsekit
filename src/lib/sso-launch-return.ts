@@ -79,13 +79,13 @@ const MAX_APP_RETURN_LENGTH = 1024;
  * token and then in the application's own redirect.
  */
 export function parseAppReturnPath(value: string | string[] | null | undefined): string | null {
-  if (typeof value !== "string" || value.length > MAX_APP_RETURN_LENGTH) return null;
+  if (typeof value !== "string") return null;
   if (!value.startsWith("/") || value.includes("\\")) return null;
   if (CONTROL_CHARACTER.test(value)) return null;
-  if (value.startsWith("//")) return null;
   const url = new URL(`https://app.invalid${value}`);
   const path = `${url.pathname}${url.search}${url.hash}`;
-  // `/.//host` resolves to `//host`, and encoding can lengthen the value.
+  // Checked on the resolved path: `/.//host` becomes `//host`, and encoding can
+  // lengthen the value.
   if (path.startsWith("//") || path.length > MAX_APP_RETURN_LENGTH) return null;
   return path;
 }

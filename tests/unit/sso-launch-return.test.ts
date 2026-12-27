@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildSsoLaunchApiPath,
   buildSsoLaunchReturnPath,
+  parseAppReturnPath,
   parseSsoLaunchParams,
 } from "@/lib/sso-launch-return";
 import { getSafeReturnTo } from "@/lib/safe-return-to";
@@ -134,6 +135,49 @@ describe("round trip with getSafeReturnTo", () => {
     // launch endpoint inside the sanitizer.
     expect(getSafeReturnTo("/api/sso/launch?applicationId=portal&locale=en", "en")).toBe(
       "/en/app/dashboard",
+    );
+  });
+});
+
+describe("parseAppReturnPath", () => {
+  it.each([
+    ["/", "/"],
+    ["/offers/42?from=a&tag=b%26c#top", "/offers/42?from=a&tag=b%26c#top"],
+    ["/a/../b", "/b"],
+    ["/caf\u00e9", "/caf%C3%A9"],
+  ])("accepts %j as %j", (value, expected) => {
+    expect(parseAppReturnPath(value)).toBe(expected);
+  });
+
+  it.each([
+    undefined,
+    null,
+    "",
+    "offers",
+    "https://evil.example/x",
+    "//evil.example/x",
+    "/\\evil.example",
+    "/.//evil.example",
+    "/%2e//evil.example",
+    "/a\nb",
+    "/\t/evil.example",
+    ["/a", "/b"],
+    `/${"a".repeat(1024)}`,
+    `/${"\u00e9".repeat(400)}`,
+  ])("refuses %j", (value) => {
+    expect(parseAppReturnPath(value)).toBeNull();
+  });
+
+  it("rides both launch paths, survives the sanitizer, and is dropped when bad", () => {
+    const page = buildSsoLaunchReturnPath(VALID_ID, "en", "/offers?a=1&b=2")!;
+    expect(getSafeReturnTo(page, "en")).toBe(page);
+    const api = buildSsoLaunchApiPath(VALID_ID, "en", "/offers?a=1&b=2")!;
+    for (const built of [page, api]) {
+      const url = new URL(built, "https://kit.test");
+      expect(url.searchParams.get("returnTo")).toBe("/offers?a=1&b=2");
+    }
+    expect(buildSsoLaunchApiPath(VALID_ID, "en", "//evil.example")).toBe(
+      "/api/sso/launch?applicationId=portal&locale=en",
     );
   });
 });

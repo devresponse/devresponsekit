@@ -52,6 +52,6 @@ export default async function SsoLaunchPage({
   // The query locale wins when valid (it is what the launch route round-trips),
   // falling back to the path locale so a hand-trimmed URL still lands somewhere
   // sensible.
-  const target = buildSsoLaunchApiPath(sp.applicationId, sp.locale ?? safeLocale);
+  const target = buildSsoLaunchApiPath(sp.applicationId, sp.locale ?? safeLocale, sp.returnTo);
   redirect(target ?? `/${safeLocale}/app/dashboard`);
 }

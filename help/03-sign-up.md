@@ -28,7 +28,7 @@ Self-service account registration with email/password or a social provider.
 
 ## Navigation
 - Reached from: landing page or sign-in page.
-- Leads to: verification / pending-approval notice or the app shell, depending on policy.
+- Leads to: verification / pending-approval notice or the app shell, depending on policy. A sign-up started by a connected application ends at that application.
 
 ## Access
 Public.

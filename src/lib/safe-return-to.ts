@@ -8,7 +8,7 @@ const DOT_SEGMENT = /^(?:\.|%2e){1,2}$/i;
  * escaped string so the source holds no literal control byte and needs no
  * `no-control-regex` suppression.
  */
-const CONTROL_CHARACTER = new RegExp("[\\u0000-\\u001f\\u007f-\\u009f]");
+export const CONTROL_CHARACTER = new RegExp("[\\u0000-\\u001f\\u007f-\\u009f]");
 
 /** A percent-encoded `/` or `\`, which Better Auth refuses in a relative path. */
 const ENCODED_PATH_SEPARATOR = /%2f|%5c/i;
@@ -131,4 +131,17 @@ export function getSafeReturnToInLocale(
   const parts = getSafeReturnTo(value, safeLocale).split("/");
   parts[1] = safeLocale;
   return parts.join("/");
+}
+
+/**
+ * `returnTo` when it names a destination of its own, or `undefined` when it is
+ * only the fallback {@link getSafeReturnTo} gives a missing or refused value.
+ *
+ * The auth screens hand the destination to each other in their links (sign-in
+ * to sign-up and back, sign-up to "check your inbox" to "email verified" to
+ * sign-in). The default is left out: every screen arrives at it by itself.
+ * `returnTo` must already be sanitized.
+ */
+export function explicitReturnTo(returnTo: string, locale: string): string | undefined {
+  return returnTo === getSafeReturnTo(null, locale) ? undefined : returnTo;
 }

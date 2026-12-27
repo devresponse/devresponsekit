@@ -16,6 +16,8 @@ import { logServerError } from "@/lib/observability/logger.server";
 import { logPreAuthRefusal } from "@/lib/observability/pre-auth-refusal.server";
 import { captureServerError } from "@/lib/observability/server";
 import { withAdminRoute } from "@/lib/http/route-handler.server";
+import { wantsPage } from "@/lib/http/wants-page";
+import { getSafeReturnTo } from "@/lib/safe-return-to";
 
 export const dynamic = "force-dynamic";
 
@@ -24,19 +26,6 @@ export const dynamic = "force-dynamic";
  * field, a handoff JWT of about 1 KiB; a larger body is refused with 413.
  */
 const MAX_FORM_BYTES = 16 * 1024;
-
-/**
- * F-85: true when the caller is a browser navigation, which names `text/html`
- * in `Accept`: the launch redirect chain landing on the GET, or the confirm
- * page's form POST. Every other caller keeps the JSON body and its status:
- * `fetch` with `Accept: application/json`, and a client that names no type at
- * all (curl, and Node's fetch as the drk-deploy consumer probe uses it, send
- * a wildcard), whose 401 is what an operator's check reads.
- */
-function wantsPage(request: NextRequest): boolean {
-  const accept = request.headers.get("accept")?.toLowerCase() ?? "";
-  return accept.includes("text/html") && !accept.includes("application/json");
-}
 
 /**
  * Every code a refused consume answers with (docs/api.md, "Consume failures").
@@ -327,8 +316,8 @@ export const GET = withAdminRoute(async function GET(request: NextRequest) {
  *
  * The confirmation step: the localized interstitial (`/[locale]/sso/confirm`)
  * submits the token here. This burns the one-time `jti`, establishes the
- * Better Auth session for the verified `sub`, and redirects (303) to the
- * dashboard with the session cookie(s).
+ * Better Auth session for the verified `sub`, and redirects (303) to the page
+ * the launch named (`returnTo`), or the dashboard, with the session cookie(s).
  *
  * CSRF: a session-establishing mutation, so it is gated by the trusted-origin
  * check — a cross-site page cannot auto-submit it on a victim's behalf
@@ -467,10 +456,13 @@ export const POST = withAdminRoute(async function POST(request: NextRequest) {
       verified.payload.locale,
       request.nextUrl.searchParams.get("locale"),
     );
-    const dashboardUrl = new URL(`/${locale}/app/dashboard`, request.url);
-    // 303 See Other: turn the POST into a GET of the dashboard.
+    // The page named at launch, if this app accepts it as a landing page; the
+    // dashboard otherwise. Signed, but still sanitized: the issuer checks only
+    // that it is a path, and what is safe to open is this app's own rule.
+    const landingUrl = new URL(getSafeReturnTo(verified.payload.returnTo, locale), request.url);
+    // 303 See Other: turn the POST into a GET of that page.
     const response = new NextResponse(null, { status: 303 });
-    response.headers.set("Location", dashboardUrl.toString());
+    response.headers.set("Location", landingUrl.toString());
     response.headers.set("Referrer-Policy", "no-referrer");
     response.headers.set("Cache-Control", "no-store");
     response.headers.set(REQUEST_ID_HEADER, requestId);

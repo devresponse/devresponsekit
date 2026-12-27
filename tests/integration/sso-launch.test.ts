@@ -39,6 +39,10 @@ vi.mock("@/lib/auth-guard", () => ({
 vi.mock("@/lib/sso.server", () => ({
   createSsoHandoffRedirect: (input: unknown) => createRedirect(input),
 }));
+const findApp = vi.fn();
+vi.mock("@/lib/app-return.server", () => ({
+  findReturnApplication: (...args: unknown[]) => findApp(...args),
+}));
 vi.mock("@/lib/audit.server", () => ({
   auditEvent: (...args: unknown[]) => auditMock(...args),
 }));
@@ -114,6 +118,8 @@ let GET: typeof LaunchRouteModule.GET;
 beforeEach(async () => {
   sessionGetter.mockReset();
   createRedirect.mockReset();
+  findApp.mockReset();
+  findApp.mockResolvedValue(null);
   auditMock.mockReset();
   preAuthLog.mockReset();
   logErrMock.mockReset();
@@ -204,6 +210,65 @@ describe("GET /api/sso/launch", () => {
     expect(location.searchParams.get("returnTo")).toBe(
       "/en/sso/launch?applicationId=portal&locale=en",
     );
+  });
+
+  it("scopes sign-in to the application's organization and keeps the page it named", async () => {
+    sessionGetter.mockResolvedValue(null);
+    findApp.mockResolvedValue({ id: "portal", organizationSlug: "acme" });
+    const res = await GET(
+      makeRequest(
+        "http://localhost/api/sso/launch?applicationId=portal&returnTo=%2Foffers%3Fa%3D1",
+      ),
+    );
+    const location = new URL(res.headers.get("location")!);
+    expect(location.searchParams.get("org")).toBe("acme");
+    expect(location.searchParams.get("returnTo")).toBe(
+      "/en/sso/launch?applicationId=portal&locale=en&returnTo=%2Foffers%3Fa%3D1",
+    );
+  });
+
+  it("still redirects to sign-in when the organization lookup fails", async () => {
+    sessionGetter.mockResolvedValue(null);
+    findApp.mockRejectedValue(new Error("db down"));
+    const res = await GET(makeRequest("http://localhost/api/sso/launch?applicationId=portal"));
+    expect(res.status).toBe(307);
+    const location = new URL(res.headers.get("location")!);
+    expect(location.pathname).toBe("/en/sign-in");
+    expect(location.searchParams.has("org")).toBe(false);
+  });
+
+  it.each([
+    ["/offers", "/offers"],
+    ["https://evil.example/", null],
+  ])("passes returnTo %j to the handoff as %j", async (value, returnTo) => {
+    sessionGetter.mockResolvedValue({ user: { id: "ba-1" } });
+    createRedirect.mockResolvedValue(new URL("https://portal.devresponse.com/x"));
+    await GET(
+      makeRequest(
+        `http://localhost/api/sso/launch?applicationId=portal&returnTo=${encodeURIComponent(value)}`,
+      ),
+    );
+    expect(createRedirect).toHaveBeenCalledWith(expect.objectContaining({ returnTo }));
+  });
+
+  it.each([
+    ["pending_approval", "pending-approval"],
+    ["blocked", "blocked"],
+  ])("shows a browser the page for a %s account, after auditing", async (decision, page) => {
+    sessionGetter.mockResolvedValue({ user: { id: "ba-1" } });
+    createRedirect.mockRejectedValue(new Error(`sso_denied:${decision}`));
+    const url = "http://localhost/api/sso/launch?applicationId=portal&locale=fr";
+    const res = await GET(makeRequest(url, { accept: "text/html,*/*" }));
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe(`http://localhost/fr/${page}`);
+    expect(auditMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: "sso.launch.failure",
+        reason: `sso_denied:${decision}`,
+      }),
+    );
+    // Any other client keeps the JSON refusal.
+    expect((await GET(makeRequest(url))).status).toBe(403);
   });
 
   it("issues the redirect with no-referrer + no-store on success", async () => {

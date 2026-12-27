@@ -5,9 +5,10 @@ import { noteSessionImpersonation } from "@/lib/impersonation-attribution.server
 import { createSsoHandoffRedirect } from "@/lib/sso.server";
 import { isSsoHandoffSelfIssuer, isSsoHandoffSignerConfigured } from "@/lib/jwt-handoff.server";
 import { APP_ID_RE } from "@/lib/admin/enterprise-apps";
+import { findReturnApplication } from "@/lib/app-return.server";
 import { adminErrorResponse } from "@/lib/http/errors.server";
 import { getOrCreateRequestId } from "@/lib/http/request-id.server";
-import { buildSsoLaunchReturnPath } from "@/lib/sso-launch-return";
+import { buildSsoLaunchReturnPath, parseAppReturnPath } from "@/lib/sso-launch-return";
 import { DEFAULT_SSO_LAUNCH_LIMIT, enforceRateLimit } from "@/lib/http/rate-limit.server";
 import { enforceSharedRateLimit } from "@/lib/http/rate-limit-shared.server";
 import { clientIpKey } from "@/lib/client-ip";
@@ -16,6 +17,7 @@ import { logServerError } from "@/lib/observability/logger.server";
 import { logPreAuthRefusal } from "@/lib/observability/pre-auth-refusal.server";
 import { captureServerError } from "@/lib/observability/server";
 import { withAdminRoute } from "@/lib/http/route-handler.server";
+import { wantsPage } from "@/lib/http/wants-page";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +67,14 @@ export const dynamic = "force-dynamic";
  * `/api/` returnTo values on purpose, and that rule stays intact. See
  * `@/lib/sso-launch-return`.
  *
+ * `returnTo` (optional) is the page of the APPLICATION to end on, a path only;
+ * the host is always the registered origin. It survives the sign-in or sign-up
+ * above and reaches the application as the token's `returnTo` claim.
+ *
+ * The signed-out redirect also scopes sign-in to the application's organization
+ * (`org`). A person who creates an account there would otherwise be placed in
+ * the default organization, and the launch would then refuse them.
+ *
  * Every refusal answers the shared `{ error, message, requestId }` envelope
  * (`adminErrorResponse`, F-129); they were a bare `{ error }` with no id in
  * the body, so a refused launch could not be tied to its audit row from the
@@ -81,6 +91,8 @@ export const GET = withAdminRoute(async function GET(request: NextRequest) {
   if (!APP_ID_RE.test(applicationId)) {
     return adminErrorResponse("invalid_application_id", 400, request);
   }
+
+  const appReturnTo = parseAppReturnPath(request.nextUrl.searchParams.get("returnTo"));
 
   const session = await getCurrentSession();
   // F-07: read directly, not through a guard, so record an impersonation here;
@@ -123,8 +135,19 @@ export const GET = withAdminRoute(async function GET(request: NextRequest) {
     // Non-null in practice — `applicationId` passed APP_ID_RE above and
     // `locale` is already narrowed — but the builder owns that judgement, so a
     // null result simply omits the parameter and preserves the old behaviour.
-    const returnTo = buildSsoLaunchReturnPath(applicationId, locale);
+    const returnTo = buildSsoLaunchReturnPath(applicationId, locale, appReturnTo);
     if (returnTo) signInUrl.searchParams.set("returnTo", returnTo);
+    // Best effort: without the scope an existing member can still sign in, so a
+    // failed lookup must not break the redirect.
+    try {
+      const app = await findReturnApplication({ id: applicationId });
+      if (app?.organizationSlug) signInUrl.searchParams.set("org", app.organizationSlug);
+    } catch (err) {
+      logServerError("sso.launch.organization_lookup_failed", {
+        requestId: getOrCreateRequestId(request),
+        err,
+      });
+    }
     return NextResponse.redirect(signInUrl);
   }
 
@@ -182,6 +205,7 @@ export const GET = withAdminRoute(async function GET(request: NextRequest) {
     const redirectUrl = await createSsoHandoffRedirect({
       applicationId,
       betterAuthUserId: session.user.id,
+      returnTo: appReturnTo,
     });
 
     await auditEvent({
@@ -205,6 +229,18 @@ export const GET = withAdminRoute(async function GET(request: NextRequest) {
       reason: error instanceof Error ? error.message : "unknown_error",
       request,
     });
+    // A new account often arrives here straight from its first sign-in. When it
+    // still waits for approval, or is blocked, a browser gets the page that says
+    // so, as the application shell would show it, not a JSON error.
+    if (wantsPage(request) && error instanceof Error) {
+      const page =
+        error.message === "sso_denied:pending_approval"
+          ? "pending-approval"
+          : error.message === "sso_denied:blocked"
+            ? "blocked"
+            : null;
+      if (page) return NextResponse.redirect(new URL(`/${locale}/${page}`, request.url));
+    }
     return adminErrorResponse("sso_launch_failed", 403, request);
   }
 });

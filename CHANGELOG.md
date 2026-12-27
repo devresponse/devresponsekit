@@ -152,6 +152,16 @@ of 2.0.0's list below. Each entry names what to carry over.
 
 ### Added
 
+- **An application can start a sign-in or sign-up and get the person back.**
+  `/sign-in` and `/sign-up` accept the application's own URL as `returnTo` when
+  its origin is a registered, available enterprise application, and
+  `/api/sso/launch` accepts a `returnTo` path. The page reaches the application
+  as an optional `returnTo` claim in the handoff token, and the consume route
+  lands on it when it is a safe page. Other URLs are ignored as before. See
+  docs/integration-satellite-apps.md §4.7. A satellite fork lands on the page
+  once it ports `src/lib/jwt-handoff.server.ts` and
+  `src/app/api/sso/consume/route.ts`; until then it opens its dashboard.
+
 - **Voice's connectors for Claude (ADR-0003, token spec version 4).** The token
   endpoint takes the RFC 8693 token exchange from DevResponse Voice's platform
   client: the token of an app a person approved for one of Voice's two
@@ -414,6 +424,17 @@ of 2.0.0's list below. Each entry names what to carry over.
   `pnpm audit --audit-level low` reports nothing.
 
 ### Fixed
+
+- A person who signed up on the way to an application ended on the kit's
+  dashboard: the sign-up form, the emailed link and the "email verified" page
+  dropped the destination. They now carry it, with the organization scope, to
+  the first sign-in. The signed-out launch also scopes sign-in to the
+  application's organization, because an account created without it was placed
+  in the default organization and then refused by the launch.
+- The "check your inbox" page announced an administrator's review to everyone.
+  It now does so only where the organization's sign-up policy requires one.
+- A browser whose account waits for approval, or is blocked, gets that page from
+  `/api/sso/launch` instead of a JSON error. Other clients still get the `403`.
 
 - **Administrator console.** The role **Permissions** and group **Roles**
   editors save through the one atomic PATCH. They sent a POST and then a

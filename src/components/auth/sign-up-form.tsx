@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Separator } from "@/components/ui/separator";
 import type { SupportedLocale } from "@/config/i18n-config";
 import type { OrganizationRef } from "@/lib/org-lookup.server";
+import { explicitReturnTo } from "@/lib/safe-return-to";
 import { buildActiveOrgApplyPath } from "@/lib/scoped-auth";
 import type { SocialProvider } from "@/lib/social-providers";
 
@@ -74,6 +75,16 @@ export function SignUpForm({
   // then the default org), and nothing routes by provider identity (F-52).
   const socialCallback = scopedOrg ? buildActiveOrgApplyPath(scopedOrg.slug, returnTo) : returnTo;
 
+  // The destination and the scope ride every step to the first sign-in: "check
+  // your inbox", the emailed link, "email verified", and the sign-in page.
+  const destination = explicitReturnTo(returnTo, locale);
+  const carried = {
+    ...(scopedOrg ? { org: scopedOrg.slug } : {}),
+    ...(destination ? { returnTo: destination } : {}),
+  };
+  const carriedQuery = new URLSearchParams(carried).toString();
+  const suffix = carriedQuery ? `?${carriedQuery}` : "";
+
   return (
     <Card className="w-full max-w-md">
       <CardHeader>
@@ -93,8 +104,9 @@ export function SignUpForm({
           </Alert>
         ) : null}
         <EmailPasswordSignUpForm
-          verifyEmailHref={`/${locale}/verify-email`}
-          postVerifyHref={`/${locale}/app`}
+          verifyEmailHref={`/${locale}/verify-email${suffix}`}
+          emailVerifiedHref={`/${locale}/verify-email/confirmed${suffix}`}
+          postVerifyHref={destination ?? `/${locale}/app`}
           invitationToken={invitation?.token}
           invitedEmail={invitation?.email}
           organizationHint={scopedOrg?.slug}
@@ -117,7 +129,7 @@ export function SignUpForm({
         )}
         <div className="text-sm">
           <LocaleLink
-            href={scopedOrg ? { pathname: "/sign-in", query: { org: scopedOrg.slug } } : "/sign-in"}
+            href={{ pathname: "/sign-in", query: carried }}
             locale={locale}
             className="underline-offset-2 hover:underline"
           >

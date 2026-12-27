@@ -44,6 +44,7 @@
   "auth": {
     "verifyEmailTitle": "Verify your email",
     "verifyEmailDescription": "We've sent a verification link to your email address. Click it to confirm your account. Once verified, an administrator will review your access.",
+    "verifyEmailDescriptionNoReview": "We've sent a verification link to your email address. Click it to confirm your account. Once verified, you can sign in.",
     "verifyEmailResendPrompt": "Didn't receive it? Enter your email to send a new link.",
     "resendVerificationEmail": "Resend verification email",
     "verificationEmailSent": "If your address still needs verifying, a new link is on its way. Check your inbox.",

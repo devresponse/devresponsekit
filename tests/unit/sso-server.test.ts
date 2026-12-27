@@ -173,6 +173,25 @@ describe("createSsoHandoffRedirect", () => {
     ).rejects.toThrow(/application_unavailable/);
   });
 
+  it("puts the page the launch named into the token", async () => {
+    accessGetter.mockResolvedValue(ACTIVE_ACCESS_FULL);
+    enterpriseTakeFirst.mockResolvedValue({
+      id: "portal",
+      origin: "https://portal.x.com",
+      sso_audience: "devresponse-app:portal",
+      organization_id: null,
+      status: "available",
+    });
+    signMock.mockResolvedValue("signed-token");
+    await mod.createSsoHandoffRedirect({
+      applicationId: "portal",
+      betterAuthUserId: "ba-1",
+      returnTo: "/offers",
+    });
+    const [signInput] = signMock.mock.calls[0] as [{ claims: Record<string, unknown> }];
+    expect(signInput.claims.returnTo).toBe("/offers");
+  });
+
   it("throws when the application belongs to a different organization", async () => {
     accessGetter.mockResolvedValue(ACTIVE_ACCESS_FULL);
     enterpriseTakeFirst.mockResolvedValue({

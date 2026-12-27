@@ -75,6 +75,8 @@ export function clampSsoHandoffTtl(ttlSeconds: number): number {
  * a consumer needs: `sub` to establish/provision the session, `email` for the
  * confirm interstitial (and cross-DB provisioning), `locale` for the landing
  * URL, `targetApplicationId` for the application-id binding (review #15).
+ * `returnTo`, present only when the launch named a page of the application, is
+ * the path to land on.
  * `organizationId`, `appUserId` and `roles[]` were DROPPED: no consumer reads
  * them, and `roles[]` was incomplete anyway (direct roles only, no
  * group-conferred roles) — satellites derive authority from their own store.
@@ -85,6 +87,7 @@ const handoffClaimsSchema = z.object({
   email: z.string(),
   targetApplicationId: z.string(),
   locale: z.string(),
+  returnTo: z.string().optional(),
   iat: z.number(),
   exp: z.number(),
 });
@@ -93,6 +96,8 @@ export interface SsoHandoffClaims extends JWTPayload {
   email: string;
   targetApplicationId: string;
   locale: string;
+  /** Path within the application to land on. The consumer applies its own check. */
+  returnTo?: string;
 }
 
 export interface SignSsoHandoffInput {

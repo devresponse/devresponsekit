@@ -1,6 +1,8 @@
+import { redirect } from "next/navigation";
 import { SignInForm } from "@/components/auth/sign-in-form";
 import { LocaleSwitcher } from "@/components/i18n/locale-switcher";
 import { isSupportedLocale, type SupportedLocale } from "@/config/i18n-config";
+import { appReturnRedirectQuery } from "@/lib/app-return.server";
 import { enabledSocialProviders } from "@/lib/auth";
 import { resolveOrganizationByIdentifier } from "@/lib/org-lookup.server";
 import { getSafeReturnToInLocale } from "@/lib/safe-return-to";
@@ -24,6 +26,9 @@ export default async function ScopedSignInPage({
   const { locale, org } = await params;
   const sp = await searchParams;
   const safeLocale: SupportedLocale = isSupportedLocale(locale) ? locale : "en";
+  // An application may name its own URL as `returnTo`; see the helper.
+  const appReturn = await appReturnRedirectQuery(sp, safeLocale, { scoped: true });
+  if (appReturn) redirect(`/${safeLocale}/sign-in/${encodeURIComponent(org)}?${appReturn}`);
   const rawReturn = typeof sp.returnTo === "string" ? sp.returnTo : null;
   const returnTo = getSafeReturnToInLocale(rawReturn, safeLocale);
   const organization = await resolveOrganizationByIdentifier(org);

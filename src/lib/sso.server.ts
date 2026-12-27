@@ -12,6 +12,8 @@ import {
 export interface CreateSsoHandoffRedirectInput {
   applicationId: string;
   betterAuthUserId: string;
+  /** Page of the application to land on, from `parseAppReturnPath`. */
+  returnTo?: string | null;
 }
 
 interface SsoAccessContext {
@@ -71,8 +73,9 @@ async function loadSsoAccessContext(
  *   - The URL is returned to the route handler which then issues the
  *     redirect with `Referrer-Policy: no-referrer`.
  *   - Claims are minimised (review #60): the token rides in a query string,
- *     so it carries only `email`, `locale` and `targetApplicationId` beyond
- *     the registered claims. `organizationId`, `appUserId` and `roles[]` are
+ *     so it carries only `email`, `locale`, `targetApplicationId` and, when
+ *     the launch named one, the landing path `returnTo` beyond the
+ *     registered claims. `organizationId`, `appUserId` and `roles[]` are
  *     NOT sent — no consumer reads them, and satellites resolve membership,
  *     roles and permissions from their own store.
  */
@@ -121,6 +124,7 @@ export async function createSsoHandoffRedirect(input: CreateSsoHandoffRedirectIn
     email: context.email,
     targetApplicationId: input.applicationId,
     locale: context.locale,
+    ...(input.returnTo ? { returnTo: input.returnTo } : {}),
   };
 
   const token = await signSsoHandoff({

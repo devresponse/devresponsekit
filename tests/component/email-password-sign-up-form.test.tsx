@@ -35,7 +35,11 @@ afterEach(() => {
 describe("EmailPasswordSignUpForm", () => {
   it("renders required fields with the expected autocomplete hints", () => {
     renderWithIntl(
-      <EmailPasswordSignUpForm verifyEmailHref="/en/verify-email" postVerifyHref="/en/app" />,
+      <EmailPasswordSignUpForm
+        verifyEmailHref="/en/verify-email"
+        emailVerifiedHref="/en/verify-email/confirmed"
+        postVerifyHref="/en/app"
+      />,
     );
     expect(screen.getByLabelText(/^name/i)).toHaveAttribute("autocomplete", "name");
     expect(screen.getByLabelText(/email/i)).toHaveAttribute("autocomplete", "email");
@@ -46,7 +50,11 @@ describe("EmailPasswordSignUpForm", () => {
     signUpEmail.mockResolvedValueOnce({ error: null });
     const user = userEvent.setup();
     renderWithIntl(
-      <EmailPasswordSignUpForm verifyEmailHref="/en/verify-email" postVerifyHref="/en/app" />,
+      <EmailPasswordSignUpForm
+        verifyEmailHref="/en/verify-email"
+        emailVerifiedHref="/en/verify-email/confirmed"
+        postVerifyHref="/en/app"
+      />,
     );
 
     await user.type(screen.getByLabelText(/^name/i), "Ada Lovelace");
@@ -70,7 +78,11 @@ describe("EmailPasswordSignUpForm", () => {
     signInEmail.mockResolvedValueOnce({ error: null });
     const user = userEvent.setup();
     renderWithIntl(
-      <EmailPasswordSignUpForm verifyEmailHref="/en/verify-email" postVerifyHref="/en/app" />,
+      <EmailPasswordSignUpForm
+        verifyEmailHref="/en/verify-email"
+        emailVerifiedHref="/en/verify-email/confirmed"
+        postVerifyHref="/en/app"
+      />,
     );
 
     await user.type(screen.getByLabelText(/^name/i), "Ada Lovelace");
@@ -93,7 +105,11 @@ describe("EmailPasswordSignUpForm", () => {
     signInEmail.mockResolvedValueOnce({ error: { code: "UNEXPECTED" } });
     const user = userEvent.setup();
     renderWithIntl(
-      <EmailPasswordSignUpForm verifyEmailHref="/en/verify-email" postVerifyHref="/en/app" />,
+      <EmailPasswordSignUpForm
+        verifyEmailHref="/en/verify-email"
+        emailVerifiedHref="/en/verify-email/confirmed"
+        postVerifyHref="/en/app"
+      />,
     );
 
     await user.type(screen.getByLabelText(/^name/i), "Ada Lovelace");
@@ -112,6 +128,7 @@ describe("EmailPasswordSignUpForm", () => {
     renderWithIntl(
       <EmailPasswordSignUpForm
         verifyEmailHref="/en/verify-email"
+        emailVerifiedHref="/en/verify-email/confirmed"
         postVerifyHref="/en/app"
         invitationToken="tok-123"
         invitedEmail="ada@acme.com"
@@ -142,7 +159,11 @@ describe("EmailPasswordSignUpForm", () => {
     signUpEmail.mockResolvedValueOnce({ error: { code: "USER_ALREADY_EXISTS" } });
     const user = userEvent.setup();
     renderWithIntl(
-      <EmailPasswordSignUpForm verifyEmailHref="/en/verify-email" postVerifyHref="/en/app" />,
+      <EmailPasswordSignUpForm
+        verifyEmailHref="/en/verify-email"
+        emailVerifiedHref="/en/verify-email/confirmed"
+        postVerifyHref="/en/app"
+      />,
     );
 
     await user.type(screen.getByLabelText(/^name/i), "x");

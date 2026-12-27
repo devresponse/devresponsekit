@@ -33,11 +33,18 @@ describe("PendingApprovalPanel", () => {
 
 describe("VerifyEmailPanel", () => {
   it("renders the localized verify title, guidance, and a resend affordance", () => {
-    renderWithIntl(<VerifyEmailPanel locale="en" />);
+    renderWithIntl(<VerifyEmailPanel locale="en" needsApproval />);
     // Title appears twice (CardTitle + AlertTitle).
     expect(screen.getAllByText(/verify your email/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/verification link/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /resend verification email/i })).toBeInTheDocument();
+    expect(screen.getByText(/an administrator will review your access/i)).toBeInTheDocument();
+  });
+
+  it("does not announce a review where new accounts are active at once", () => {
+    renderWithIntl(<VerifyEmailPanel locale="en" needsApproval={false} />);
+    expect(screen.getByText(/once verified, you can sign in/i)).toBeInTheDocument();
+    expect(screen.queryByText(/administrator/i)).toBeNull();
   });
 });
 
@@ -49,6 +56,15 @@ describe("EmailVerifiedPanel", () => {
     expect(screen.getByText(/you can now sign in/i)).toBeInTheDocument();
     const link = screen.getByRole("link", { name: /proceed to sign in/i });
     expect(link).toHaveAttribute("href", "/en/sign-in");
+  });
+
+  it("carries the sign-up's organization and destination to sign-in", () => {
+    const returnTo = "/en/sso/launch?applicationId=shop&locale=en&returnTo=%2Foffers";
+    renderWithIntl(<EmailVerifiedPanel locale="en" org="acme" returnTo={returnTo} />);
+    const href = screen.getByRole("link", { name: /proceed to sign in/i }).getAttribute("href")!;
+    const url = new URL(href, "https://kit.test");
+    expect(url.pathname).toBe("/en/sign-in");
+    expect(Object.fromEntries(url.searchParams)).toEqual({ org: "acme", returnTo });
   });
 });
 

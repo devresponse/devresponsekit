@@ -1,5 +1,5 @@
 /**
- * DevResponse Voice tokens (ADR-0003; the token spec's rules 2 to 6 and 9,
+ * DevResponse Voice tokens (ADR-0003; the token spec's rules 2 to 6 and 11,
  * docs/contracts/voice/kit-token.json).
  *
  * The token endpoint mints a Voice token when a request names Voice's resource
@@ -27,7 +27,7 @@ export const VOICE_MAX_LIFETIME_SECONDS = 900;
 /** The path Voice's resource identifier ends with (spec `resource_path`). */
 export const VOICE_RESOURCE_PATH = "/v1";
 
-/** Voice's RFC 8707 resource identifier: its public origin plus `/v1` (rule 9). */
+/** Voice's RFC 8707 resource identifier: its public origin plus `/v1` (rule 11). */
 export function voiceResourceIdentifier(voiceOrigin: string): string {
   let end = voiceOrigin.length;
   while (end > 0 && voiceOrigin[end - 1] === "/") end--;
@@ -54,7 +54,10 @@ export interface VoiceScopeInput {
   requestedScopes: ReadonlyArray<string>;
   /** The token's `org`. */
   organizationId: string;
-  /** `VOICE_OPERATOR_ORG_ID`, or null when unset. */
+  /**
+   * `VOICE_OPERATOR_ORG_ID`, or null when unset or when this grant never
+   * carries the operator keys (a connected app's organization connector).
+   */
   operatorOrgId: string | null;
 }
 

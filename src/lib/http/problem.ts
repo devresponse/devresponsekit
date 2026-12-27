@@ -53,6 +53,9 @@ const TITLES: Record<string, string> = {
   // RFC 6749 §5.2: the Voice session grant's session, member or organization
   // is not one a token can be issued for (ADR-0003).
   invalid_grant: "Invalid grant",
+  // The connected-app exchange named no organization and the person can use
+  // Voice in none or several; the body lists them (ADR-0003).
+  organization_required: "Organization required",
   // RFC 8707 §2: the requested `resource` is not one this server issues for.
   invalid_target: "Invalid target resource",
   // RFC 6750 §3.1: a well-formed token this resource does not accept (audience).

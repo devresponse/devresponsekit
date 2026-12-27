@@ -38,6 +38,8 @@ const resolveOrganizationByIdentifier = vi.fn();
 vi.mock("@/lib/org-lookup.server", () => ({
   resolveOrganizationByIdentifier: (...a: unknown[]) => resolveOrganizationByIdentifier(...a),
 }));
+// The absolute-URL step has its own database suite (app-return.db.test.ts).
+vi.mock("@/lib/app-return.server", () => ({ appReturnRedirectQuery: async () => null }));
 const findValidInvitationByToken = vi.fn();
 vi.mock("@/lib/invitations.server", () => ({
   findValidInvitationByToken: (...a: unknown[]) => findValidInvitationByToken(...a),

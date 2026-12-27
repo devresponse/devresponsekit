@@ -7,9 +7,9 @@ keeps this byte-for-byte copy and its tests check the kit against it.
 
 | Field | Value |
 | --- | --- |
-| Spec `version` | 3 |
-| Copied from | `devresponse/devresponsevoice` `main` at `2d9a15b6641d578c0375e9b5a708b1f24bbbe0ab` |
-| SHA-256 of the file | `290a53faf4b96f73a1410605b74ee7b528f702111b41f5b5a534817b3d38097f` |
+| Spec `version` | 4 |
+| Copied from | `devresponse/devresponsevoice` `main` at `f97a060a1ac5bf4fb553239f26e99d9f6b48405f` |
+| SHA-256 of the file | `8f1cc3e1fdf1bc90eee7492dab71e8bb4391ef725edb64b08bd67ea046c1280b` |
 
 `tests/unit/voice-kit-token-spec.test.ts` fails when the file's version or
 fingerprint differs from this table's, so a copy is never changed by hand.
@@ -30,12 +30,13 @@ Rules are numbered by their position in the spec's `rules` array, counting from 
 | Rule | Where |
 | --- | --- |
 | Permissions and operator keys (6) | `src/lib/voice/permissions.ts`, `src/lib/voice/operator-keys.server.ts`, migration `0003-voice-permissions.sql` |
-| Active member, audience, lifetime, scope, operator keys in tokens, `cid`, `sub` (1 to 7, 13) | `src/lib/voice/token.ts`, `mintVoiceToken` in `src/app/api/v1/auth/token/route.ts`, `mintVoiceAccessToken` in `src/lib/api-auth/jwt.server.ts` |
+| Active member, audience, lifetime, scope, operator keys in tokens, `cid`, `sub` (1 to 7, 15) | `src/lib/voice/token.ts`, `mintVoiceToken` in `src/app/api/v1/auth/token/route.ts`, `mintVoiceAccessToken` in `src/lib/api-auth/jwt.server.ts` |
 | Session grant (8) | the `session` branch of the token route; `getSessionByCookieValue` in `src/lib/auth-guard.ts` |
-| Resource (9) | `src/lib/api-auth/resources.ts`, `VOICE_PUBLIC_ORIGIN` |
-| Platform client (10) | `src/lib/voice/platform-scope.ts`, `platform-client.server.ts`, `platform-lookup.server.ts`; `allowPlatformLookup` in `src/lib/api-auth/resolve-caller.server.ts`; the platform checks in the token route and in `src/app/api/v1/admin/oauth-clients/` |
-| Organization status, deleted organizations, the three lists (11, 12) | `src/lib/voice/organization-lookup.server.ts`, `src/app/api/v1/organizations/[id]/route.ts`, migration `0004-voice-deleted-organizations.sql` |
-| One user ID (13) | `readVoiceUser` and the platform path of `src/app/api/v1/users/[id]/route.ts` |
+| Token exchange for Voice's connectors (9, 10) | `connectedAppGrant` in the token route; `src/lib/voice/connected-app.server.ts`, `src/lib/voice/connector.ts` |
+| Resource (11) | `src/lib/api-auth/resources.ts`, `VOICE_PUBLIC_ORIGIN` |
+| Platform client (12) | `src/lib/voice/platform-scope.ts`, `platform-client.server.ts`, `platform-lookup.server.ts`; `allowPlatformLookup` in `src/lib/api-auth/resolve-caller.server.ts`; the platform checks in the token route and in `src/app/api/v1/admin/oauth-clients/` |
+| Organization status, deleted organizations, the three lists (13, 14) | `src/lib/voice/organization-lookup.server.ts`, `src/app/api/v1/organizations/[id]/route.ts`, migration `0004-voice-deleted-organizations.sql` |
+| One user ID (15) | `readVoiceUser` and the platform path of `src/app/api/v1/users/[id]/route.ts` |
 
 ADR-0003 in [docs/architecture.md](../../architecture.md#adr-0003--devresponse-voice-permissions-and-tokens)
 records the decisions taken where the spec leaves a choice.

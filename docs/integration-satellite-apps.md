@@ -71,7 +71,7 @@ sequenceDiagram
 **The token** is an **EdDSA (Ed25519)** JWT signed with the primary's `SSO_HANDOFF_PRIVATE_KEY`; the satellite verifies it against the primary's public key set at **`GET <SSO_HANDOFF_ISSUER>/api/sso/jwks.json`** (jose `createRemoteJWKSet` — cached, refetched on an unknown `kid`, cooldown-limited) and **holds no secret** (review #5):
 
 - Header: `alg: EdDSA`, `typ: JWT`, `kid` (the JWK thumbprint, or the primary's pinned `SSO_HANDOFF_KID`). Anything else — `HS256`, `none` — is rejected before the signature is even checked.
-- Claims (**minimised**, review #60 — the token rides in a query string): `jti` (one-time-use id), `sub` (Better Auth user id), `email`, `targetApplicationId`, `locale`, plus `iss`/`aud`/`iat`/`exp`. **No display name** (the satellite derives one) and **no `organizationId`, `appUserId` or `roles[]`** — no consumer read them, and the old `roles[]` was incomplete (direct roles only, no group-conferred roles). A satellite resolves membership, roles and permissions from its **own** store; if it needs the user's organization or roles from the primary, it asks the machine API with its own credential rather than trusting a URL-borne claim.
+- Claims (**minimised**, review #60 — the token rides in a query string): `jti` (one-time-use id), `sub` (Better Auth user id), `email`, `targetApplicationId`, `locale`, `returnTo` when the launch named a page (§4.7), plus `iss`/`aud`/`iat`/`exp`. **No display name** (the satellite derives one) and **no `organizationId`, `appUserId` or `roles[]`** — no consumer read them, and the old `roles[]` was incomplete (direct roles only, no group-conferred roles). A satellite resolves membership, roles and permissions from its **own** store; if it needs the user's organization or roles from the primary, it asks the machine API with its own credential rather than trusting a URL-borne claim.
 - `iss` = `SSO_HANDOFF_ISSUER`; `aud` = `<SSO_HANDOFF_AUDIENCE_PREFIX>:<applicationId>` — so a token minted for one satellite is rejected by every other.
 - **Age ceiling on the receiver** (review #61): the verifier enforces `maxTokenAge: 60s` (5s clock tolerance) in addition to `exp`, so the 60-second bound holds even against a signer that failed to clamp.
 - **Application-id binding:** the consumer also requires `targetApplicationId` to equal its own `SSO_HANDOFF_APPLICATION_ID` and burns the nonce only where the row's `target_application_id` matches. `aud` alone is not trusted — `sso_audience` is an admin-typed column, so this holds even if two registered apps were to carry the same audience (the catalog refuses that with `409 audience_taken`).
@@ -153,7 +153,24 @@ As shipped, an unauthenticated hit on a satellite's `(secure)` route redirects t
 
 **The primary now preserves the launch intent across its own sign-in.** A satellite's application switcher links at `${SSO_HANDOFF_ISSUER}/api/sso/launch?...` (a consumer holds no signing key, so its own launch route answers `503`), and satellite sessions are independent of the primary's — so the visitor routinely arrives there with no session on the primary. That redirect now carries `?returnTo=/{locale}/sso/launch?applicationId=…`, a localized trampoline page that forwards back to `/api/sso/launch` once the visitor is authenticated. The return target is a page rather than the API path on purpose: `getSafeReturnTo` refuses `/api/` values, and that rule is pinned by the security suite rather than widened for this feature.
 
-Two things this does **not** do. It does not implement §7's `&returnTo=<original path>` deep link *into* the satellite — that parameter is still ignored, and delivering it would need a new token claim plus a consume-side redirect. And it does not change which applications a user may launch: the trampoline reads no session and decides nothing, leaving every check at `/api/sso/launch` and `createSsoHandoffRedirect`.
+The trampoline does **not** change which applications a user may launch: it reads no session and decides nothing, leaving every check at `/api/sso/launch` and `createSsoHandoffRedirect`.
+
+### 4.7 Starting a sign-in or sign-up, and coming back to the same page
+
+An application sends the person to the primary with its **own URL** as `returnTo`:
+
+```
+<primary>/en/sign-in?returnTo=https%3A%2F%2Fshop.example.com%2Foffers%2F42
+<primary>/en/sign-up?returnTo=https%3A%2F%2Fshop.example.com%2Foffers%2F42
+```
+
+The URL's origin must be the origin of an **available** enterprise application. The primary replaces it with that application's launch path and adds the application's organization as `org`, so a new account is placed where it can open the application (a request that already carries `org` or `invite` keeps it). Any other URL is ignored, and the person ends on the primary's dashboard. This is not a plain redirect: the person returns through the SSO handoff, signed in.
+
+The destination survives every step: moving between the sign-in and sign-up screens, a social sign-in, and the emailed verification link. Confirming an address still does not sign anyone in (`autoSignInAfterVerification` is off), so a new person signs in once on the primary before returning. A password reset does not carry the destination.
+
+`/api/sso/launch?applicationId=<id>&returnTo=/offers/42` does the same for an application that knows its id. There `returnTo` is a **path**, because the host is always the registered origin. Someone already signed in on the primary goes straight back.
+
+The page reaches the application as the token's **`returnTo` claim**: a path, starting with a single `/`, absent when none was named. The application must check it against its own rules before redirecting to it. The kit's consume route opens it only when `getSafeReturnTo` accepts it, which needs a localized page (`/en/…`), and otherwise opens the dashboard.
 
 ## 5. Option C in detail — shared `auth` schema
 

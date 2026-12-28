@@ -121,6 +121,9 @@ const V1_EXEMPT: Record<string, string> = {
   // ADR-0003: the one deliberate cross-tenant machine read (token spec rule 12).
   "api/v1/organizations/[id]/route.ts#GET":
     "DevResponse Voice's organization lookup: only the platform client (exactly platform.voice.lookup, no organization) passes requirePlatformLookup, which the caller resolver refuses everywhere else; by ID only, no listing, every use audited",
+  // ADR-0005: the one deliberate cross-tenant machine write.
+  "api/v1/organizations/[id]/route.ts#PUT":
+    "an application keeps the organizations it made: only the provisioning client (exactly platform.organizations.provision, no organization) passes requireOrganizationProvisioning, which the caller resolver refuses everywhere else; it changes only the rows of app_provisioned_organizations, every change audited",
 };
 
 // Review #28: every OTHER `src/app/api/**` handler (outside administrator/**

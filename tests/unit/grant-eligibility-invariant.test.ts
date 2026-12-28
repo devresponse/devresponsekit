@@ -49,6 +49,11 @@ const EXEMPT: Record<string, string> = {
   // the seed's provenance gate (see its module docblock), not this rule.
   "db/seeds/default-admin.ts":
     "bootstrap superadmin: provenance-gated grants (review #18); an existing membership is left as found",
+  // The one runtime writer that does not ask: the call that carries the grants
+  // also carries the memberships, and setMembers makes each one active in the
+  // same transaction, before it writes the role (ADR-0005).
+  "lib/provisioning/organizations.server.ts":
+    "provisioned organizations: the same transaction makes every membership active, then writes its role",
   // dev-init forces each membership active just before it writes the role,
   // and adds its demo users only to groups of their own org.
   "db/seeds/dev-init.ts": "local demo data: memberships forced active, then their roles and groups",

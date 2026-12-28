@@ -83,6 +83,8 @@ export const TABLE_GRANTS: Readonly<Record<string, readonly GrantablePrivilege[]
   app_outbox: FULL_DML,
   app_permissions: FULL_DML,
   app_provider_organizations: FULL_DML,
+  // ADR-0005 (0005): which organizations an application made. Rows go only with the organization.
+  app_provisioned_organizations: ["SELECT", "INSERT", "UPDATE"],
   app_rate_limits: FULL_DML,
   app_revoked_tokens: FULL_DML,
   app_role_permissions: FULL_DML,

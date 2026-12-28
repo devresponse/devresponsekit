@@ -18,7 +18,7 @@ import {
 } from "@/lib/api-auth/jwt.server";
 import { readActiveSourceCredential } from "@/lib/api-auth/revocation.server";
 import { intersectScopes } from "@/lib/api-auth/scopes";
-import { carriesPlatformLookupScope } from "@/lib/voice/platform-scope";
+import { platformScopesIn, type PlatformScope } from "@/lib/provisioning/scope";
 
 /**
  * Unified caller resolution (design docs/design-api-keys-and-tokens.md
@@ -137,6 +137,11 @@ export interface ResolveCallerOptions {
    * or gateway can be reached with it, whatever it checks afterwards.
    */
   allowPlatformLookup?: boolean;
+  /**
+   * ADR-0005: the same for `platform.organizations.provision`. Only
+   * `PUT /api/v1/organizations/{id}` passes it.
+   */
+  allowOrganizationProvisioning?: boolean;
 }
 
 /** Extracts the `Bearer` token (if any) from the Authorization header. */
@@ -190,7 +195,7 @@ export async function resolveCallerDetailed(
       if (!verified) return reject("invalid_credential");
       // ADR-0003: no API key can be issued the platform scope; refuse one
       // that carries it anyway, as on the JWT path below.
-      if (carriesPlatformLookupScope(verified.scopes)) return reject("invalid_credential");
+      if (platformScopesIn(verified.scopes).length > 0) return reject("invalid_credential");
       // A Better Auth ban revokes browser sessions but does NOT touch
       // app_users.status, which is all getUserAccessContext reads — so an
       // API key would otherwise keep authenticating after its owner is
@@ -260,9 +265,15 @@ export async function resolveCallerDetailed(
       // ADR-0003: the platform client's token opens the two Voice lookups and
       // nothing else. Checked on the claim AND on the capped set, so neither a
       // token minted before a scope change nor one minted after it slips by.
+      // ADR-0005: likewise the provisioning client's, for its own route.
+      const admitted: Record<PlatformScope, boolean | undefined> = {
+        "platform.voice.lookup": options.allowPlatformLookup,
+        "platform.organizations.provision": options.allowOrganizationProvisioning,
+      };
       if (
-        !options.allowPlatformLookup &&
-        (carriesPlatformLookupScope(verified.scopes) || carriesPlatformLookupScope(grantedScopes))
+        [...platformScopesIn(verified.scopes), ...platformScopesIn(grantedScopes)].some(
+          (scope) => !admitted[scope],
+        )
       ) {
         return reject("invalid_credential");
       }

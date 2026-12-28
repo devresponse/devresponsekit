@@ -565,6 +565,22 @@ describe("resolveCaller — the platform scope (ADR-0003, token spec rule 12)", 
     expect(result).toMatchObject({ ok: true, caller: { kind: "jwt", grantedScopes: [PLATFORM] } });
   });
 
+  it("keeps the two platform scopes apart: each opens only its own option (ADR-0005)", async () => {
+    const PROVISION = "platform.organizations.provision";
+    for (const [scope, own, other] of [
+      [PLATFORM, "allowPlatformLookup", "allowOrganizationProvisioning"],
+      [PROVISION, "allowOrganizationProvisioning", "allowPlatformLookup"],
+    ] as const) {
+      verifyAccessToken.mockResolvedValue(platformToken({ scopes: [scope] }));
+      readActiveSourceCredential.mockResolvedValue({ scopes: [scope] });
+      const ask = (options?: Record<string, boolean>) =>
+        mod.resolveCallerDetailed(req("Bearer eyJ.a.b"), options);
+      expect((await ask({ [own]: true })).ok).toBe(true);
+      expect((await ask({ [other]: true })).ok).toBe(false);
+      expect((await ask()).ok).toBe(false);
+    }
+  });
+
   it("refuses a token whose claim carries the scope beside others", async () => {
     verifyAccessToken.mockResolvedValue(platformToken({ scopes: [PLATFORM, "admin.users.read"] }));
     readActiveSourceCredential.mockResolvedValue({ scopes: ["admin.users.read"] });

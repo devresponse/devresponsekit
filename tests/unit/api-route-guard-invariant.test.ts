@@ -70,6 +70,10 @@ const EXEMPT: Record<string, string> = {
   // throttled per client/IP plus a global floor and reads no tenant data.
   "api/v1/auth/token/route.ts#POST":
     "client-credentials token mint: the presented client secret is the auth, no cookie path; throttled per client/IP + global floor",
+  // ADR-0005: requireOrganizationProvisioning admits only the token of the one
+  // provisioning client, never a cookie session, so there is no CSRF surface.
+  "api/v1/organizations/[id]/route.ts#PUT":
+    "one OAuth client's bearer token only (a cookie session is refused, 403); requireOrganizationProvisioning authorizes it",
 };
 
 function walk(dir: string): string[] {

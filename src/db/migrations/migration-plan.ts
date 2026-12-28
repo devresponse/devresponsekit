@@ -238,6 +238,7 @@ export const REQUIRED_CORE_MIGRATIONS: readonly string[] = [
   "0002-release.sql",
   "0003-voice-permissions.sql",
   "0004-voice-deleted-organizations.sql",
+  "0005-provisioned-organizations.sql",
 ];
 
 /** One core file folded into a consolidated one, as databases ledgered it. */

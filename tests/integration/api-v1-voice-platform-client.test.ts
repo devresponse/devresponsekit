@@ -215,20 +215,56 @@ describe("registering the platform client", () => {
   });
 });
 
-describe("PATCH on the platform client", () => {
-  it("refuses any change of its scope", async () => {
-    getOauthClientById.mockResolvedValue({
-      id: CLIENT_ROW,
-      organization_id: null,
-      app_user_id: SUPER,
-      scopes: [PLATFORM],
-    });
-    const { PATCH } = await import("@/app/api/v1/admin/oauth-clients/[id]/route");
-    const res = await PATCH(req({ scopes: ["admin.users.read"] }, "PATCH"), {
-      params: Promise.resolve({ id: CLIENT_ROW }),
-    });
-    expect(res.status).toBe(403);
-    expect((await res.json()).reason).toBe("platform_client_scopes_fixed");
-    expect(updateOauthClient).not.toHaveBeenCalled();
+describe("registering the client that provisions organizations (ADR-0005)", () => {
+  const PROVISION = "platform.organizations.provision";
+
+  it("follows the same rules, with its own scope", async () => {
+    expect((await post(body({ name: "AlloPages", scopes: [PROVISION] }))).status).toBe(201);
+    expect(createOauthClient).toHaveBeenCalledWith(
+      expect.objectContaining({ scopes: [PROVISION], organizationId: null }),
+    );
   });
+
+  it("never puts both platform scopes on one client", async () => {
+    const res = await post(body({ scopes: [PLATFORM, PROVISION] }));
+    expect(res.status).toBe(403);
+    expect((await res.json()).reason).toBe("platform_scope_not_alone");
+  });
+
+  it("refuses an org admin", async () => {
+    requireApiPermission.mockResolvedValue(caller({}, { permissions: ["admin.clients.manage"] }));
+    expect((await post(body({ scopes: [PROVISION] }))).status).toBe(403);
+    expect(createOauthClient).not.toHaveBeenCalled();
+  });
+
+  it("answers 409 when a concurrent registration wins the unique index", async () => {
+    createOauthClient.mockRejectedValue(
+      Object.assign(new Error("duplicate"), {
+        code: "23505",
+        constraint: "app_oauth_clients_one_provisioning_client",
+      }),
+    );
+    expect((await post(body({ scopes: [PROVISION] }))).status).toBe(409);
+  });
+});
+
+describe("PATCH on the platform client", () => {
+  it.each([PLATFORM, "platform.organizations.provision"])(
+    "refuses any change of %s",
+    async (scope) => {
+      getOauthClientById.mockResolvedValue({
+        id: CLIENT_ROW,
+        organization_id: null,
+        app_user_id: SUPER,
+        scopes: [scope],
+      });
+      const { PATCH } = await import("@/app/api/v1/admin/oauth-clients/[id]/route");
+      const res = await PATCH(req({ scopes: ["admin.users.read"] }, "PATCH"), {
+        params: Promise.resolve({ id: CLIENT_ROW }),
+      });
+      expect(res.status).toBe(403);
+      expect((await res.json()).reason).toBe("platform_client_scopes_fixed");
+      expect(updateOauthClient).not.toHaveBeenCalled();
+    },
+  );
 });

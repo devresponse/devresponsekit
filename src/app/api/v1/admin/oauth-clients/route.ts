@@ -27,10 +27,7 @@ import {
   isPlatformClientConflict,
   platformClientProblem,
 } from "@/lib/voice/platform-client.server";
-import {
-  PLATFORM_VOICE_LOOKUP_SCOPE,
-  carriesPlatformLookupScope,
-} from "@/lib/voice/platform-scope";
+import { PLATFORM_SCOPES, platformScopesIn } from "@/lib/provisioning/scope";
 
 export const dynamic = "force-dynamic";
 
@@ -130,7 +127,7 @@ export const POST = withV1Route(async function POST(request: NextRequest) {
   // its own path. Its scope is outside the catalog, so the ordinary path below
   // would refuse it anyway; this one says why, and registers it only for a
   // super admin at a browser, alone, once.
-  const platformClient = carriesPlatformLookupScope(normalizeScopes(parsed.data.scopes));
+  const platformClient = platformScopesIn(normalizeScopes(parsed.data.scopes)).length > 0;
   if (platformClient) {
     const problem = await platformClientProblem(grant.caller, {
       scopes: normalizeScopes(parsed.data.scopes),
@@ -347,12 +344,12 @@ async function refusePlatformClient(
   });
   return reason === "platform_client_exists"
     ? problemResponse("conflict", 409, request, {
-        detail: "An active platform client already exists; revoke it first.",
+        detail: "An active platform client with this scope already exists; revoke it first.",
         extra: { reason },
         requestId: grant.requestId,
       })
     : problemResponse("forbidden", 403, request, {
-        detail: `Only a super admin at a browser registers the platform client, holding only ${PLATFORM_VOICE_LOOKUP_SCOPE}, for themselves and no organization.`,
+        detail: `Only a super admin at a browser registers the platform client, holding only ${PLATFORM_SCOPES.join(" or only ")}, for themselves and no organization.`,
         extra: { reason },
         requestId: grant.requestId,
       });

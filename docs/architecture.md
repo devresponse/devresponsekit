@@ -267,7 +267,7 @@ A credential's authority is the **intersection of its scopes and its owner's per
 
 ### Access-control design decisions
 
-Two load-bearing decisions are referenced throughout the code as **ADR-0001** (three-tier access control) and **ADR-0002** (organization groups). This section is their canonical home — the standalone ADR files have been retired into it. **ADR-0003** records how the kit serves DevResponse Voice, and **ADR-0004** how a person lets an outside app act for them.
+Two load-bearing decisions are referenced throughout the code as **ADR-0001** (three-tier access control) and **ADR-0002** (organization groups). This section is their canonical home — the standalone ADR files have been retired into it. **ADR-0003** records how the kit serves DevResponse Voice, **ADR-0004** how a person lets an outside app act for them, and **ADR-0005** how an application makes organizations for its customers.
 
 #### ADR-0001 — three tiers, one boundary module
 
@@ -398,6 +398,16 @@ sequenceDiagram
 
 **Tables.** Eight, in `better-auth-schema.sql`, all the plugin's. The kit reads two (`oauthClient`, `oauthConsent`) and writes them only through Better Auth's adapter. `pnpm db:prune` drops refresh tokens that expired or were replaced more than seven days ago.
 
+#### ADR-0005 — organizations an application makes
+
+An application whose customers are organizations, such as AlloPages with one organization per claimed business, makes and keeps them in the kit with one call: `PUT /api/v1/organizations/{id}` (`src/lib/provisioning/`). Products that trust the kit for organizations, such as DevResponse Voice, then find them there.
+
+- **The application decides, the kit holds a copy.** The application chooses the ID and sends the whole state: name, status (`active`, `suspended`, `archived`) and members, each `admin` or `member`. A version that grows with every change makes repeats and late older calls harmless. A change that somebody makes to these members in the console is replaced by the next call.
+- **It reaches only what it made.** `app_provisioned_organizations` (`0005`) lists those organizations. An ID that belongs to any other organization, or to a deleted one, answers `409`.
+- **It never touches an account.** Somebody who is blocked, suspended or banned stays so. A person without an account is left out and named in the answer.
+- **Two roles**, made with the organization: `admin` with the four permissions of the seed's Administrator, and `member` with the shell only. Whoever is no longer a member loses every role there and the membership becomes `blocked`; the row stays, because deleting it would leave group memberships behind (F-12). Roles an operator adds for somebody who stays are kept.
+- **One client**, under the rules of Voice's platform client (ADR-0003): the scope `platform.organizations.provision` is not in the catalog and no permission, one active client holds it alone and without an organization, only a super admin at a browser registers it, and the caller resolver refuses it on every other route. Every change is audited as `organization.provisioned`.
+
 ## 5. Data model
 
 PostgreSQL accessed through **Kysely** with a shared `pg` pool (`src/db/database.ts`). The schema is provisioned by a **frozen baseline plus append-only migrations**: `src/db/migrations/0001-initial-schema.sql` is the complete, idempotent baseline (FROZEN — `CREATE … IF NOT EXISTS`, so re-running it never alters a provisioned database); further schema changes are added as new numbered `NNNN-*.sql` files. Today there is one, `0002-release.sql`: the seven files `0002-…` through `0008-…` of the 1.x/2.x line, consolidated verbatim on 2026-09-30 (each between `BEGIN folded` / `END folded` banners, so "migration 0005" names a section of it), and the next core migration is `0003`. A database migrated before the consolidation holds the seven old ledger ids instead; the runner records `0002-release.sql` there without running it, and readiness counts the seven as that file (`CONSOLIDATED_CORE_MIGRATIONS`, [Deployment §5](./deployment.md#upgrading-a-database-from-before-the-consolidation)). A lightweight runner (`src/db/migrations/run-migrations.ts`) records applied filenames — with a sha256 checksum of each file's comment-stripped, whitespace-normalised content, verified on every run — in an `app_schema_migrations` ledger and applies each not-yet-recorded file, in lexical order, inside its own transaction, holding a session advisory lock for the whole run so concurrent runners serialise. It runs in two passes: the **core** top-level files, then the **email-template `locales/`** pass — one file per locale, of which the English base `locales/0000-email-templates-en.sql` is ALWAYS applied while the localized files are excludable via `DB_MIGRATE_LOCALES`. (Better Auth's own `better-auth*` files are owned by its tooling and skipped by this runner.) TypeScript types live in `src/db/schema/app-schema.ts`. See [Deployment](./deployment.md).
@@ -432,7 +442,7 @@ erDiagram
 
 | Domain | Tables |
 | --- | --- |
-| Identity & org | `app_users`, `app_organizations`, `app_organization_memberships`, `app_provider_organizations`, `app_deleted_organizations` (ADR-0003) |
+| Identity & org | `app_users`, `app_organizations`, `app_organization_memberships`, `app_provider_organizations`, `app_deleted_organizations` (ADR-0003), `app_provisioned_organizations` (ADR-0005) |
 | Sign-up policy & invitations | `app_organization_auth_settings`, `app_organization_invitations` |
 | RBAC | `app_roles`, `app_permissions`, `app_role_permissions`, `app_user_roles` |
 | Groups (ADR-0002) | `app_groups`, `app_group_roles`, `app_group_memberships` |

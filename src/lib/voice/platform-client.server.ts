@@ -3,7 +3,8 @@ import { sql } from "kysely";
 import { db } from "@/db/database";
 import { resolveOrgScope } from "@/lib/admin/access-scope.server";
 import type { ResolvedCaller } from "@/lib/api-auth/resolve-caller.server";
-import { PLATFORM_VOICE_LOOKUP_SCOPE, isPlatformLookupScopeSet } from "@/lib/voice/platform-scope";
+import { solePlatformScope, type PlatformScope } from "@/lib/provisioning/scope";
+import { PLATFORM_VOICE_LOOKUP_SCOPE } from "@/lib/voice/platform-scope";
 
 /**
  * Who may register DevResponse Voice's platform OAuth client, and in what
@@ -20,6 +21,9 @@ import { PLATFORM_VOICE_LOOKUP_SCOPE, isPlatformLookupScopeSet } from "@/lib/voi
  * - the super admin as its service user, so it borrows no one else's
  *   identity and stops if they are suspended or banned;
  * - and no other active platform client (also a unique index, 0004).
+ *
+ * The client that provisions organizations (ADR-0005) is registered under the
+ * same rules, with its own scope: one active client for each.
  */
 
 export type PlatformClientProblem =
@@ -42,7 +46,8 @@ export async function platformClientProblem(
   caller: ResolvedCaller,
   input: PlatformClientRequest,
 ): Promise<PlatformClientProblem | null> {
-  if (!isPlatformLookupScopeSet(input.scopes)) return "platform_scope_not_alone";
+  const scope = solePlatformScope(input.scopes);
+  if (scope === null) return "platform_scope_not_alone";
   if (caller.kind !== "session" || caller.isBearer) return "platform_client_needs_browser_session";
   if (caller.impersonatorId !== null) return "platform_client_impersonated";
   if (resolveOrgScope(caller.access)?.kind !== "all") return "platform_client_needs_super_admin";
@@ -50,17 +55,19 @@ export async function platformClientProblem(
   if (input.serviceAppUserId !== caller.access.appUserId) {
     return "platform_client_service_user_not_self";
   }
-  if (await activePlatformClientExists()) return "platform_client_exists";
+  if (await activePlatformClientExists(scope)) return "platform_client_exists";
   return null;
 }
 
-/** True while an active client holds exactly the platform scope. */
-export async function activePlatformClientExists(): Promise<boolean> {
+/** True while an active client holds exactly this platform scope. */
+export async function activePlatformClientExists(
+  scope: PlatformScope = PLATFORM_VOICE_LOOKUP_SCOPE,
+): Promise<boolean> {
   const row = await db
     .selectFrom("app_oauth_clients")
     .select("id")
     .where("status", "=", "active")
-    .where("scopes", "=", sql<string[]>`array[${PLATFORM_VOICE_LOOKUP_SCOPE}]::text[]`)
+    .where("scopes", "=", sql<string[]>`array[${scope}]::text[]`)
     .limit(1)
     .executeTakeFirst();
   return row !== undefined;
@@ -70,5 +77,9 @@ export async function activePlatformClientExists(): Promise<boolean> {
 export function isPlatformClientConflict(error: unknown): boolean {
   if (typeof error !== "object" || error === null) return false;
   const e = error as { code?: unknown; constraint?: unknown };
-  return e.code === "23505" && e.constraint === "app_oauth_clients_one_platform_client";
+  return (
+    e.code === "23505" &&
+    (e.constraint === "app_oauth_clients_one_platform_client" ||
+      e.constraint === "app_oauth_clients_one_provisioning_client")
+  );
 }

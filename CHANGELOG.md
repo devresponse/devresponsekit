@@ -152,6 +152,12 @@ of 2.0.0's list below. Each entry names what to carry over.
 
 ### Added
 
+- **Organizations made by an application (ADR-0005).** `PUT /api/v1/organizations/{id}`
+  makes an organization, or brings one made this way to the given name, status and
+  members. Only a client that holds exactly `platform.organizations.provision` may call
+  it, and it reaches no other organization. Migration `0005-provisioned-organizations.sql`
+  (one table, one index) must run before the deploy. Off until a super admin registers
+  such a client ([docs/configuration.md](docs/configuration.md)).
 - **An application can start a sign-in or sign-up and get the person back.**
   `/sign-in` and `/sign-up` accept the application's own URL as `returnTo` when
   its origin is a registered, available enterprise application, and

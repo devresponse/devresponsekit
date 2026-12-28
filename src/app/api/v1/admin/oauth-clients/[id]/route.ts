@@ -13,7 +13,7 @@ import { canAccessOrg } from "@/lib/admin/access-scope.server";
 import { isUuid } from "@/lib/admin/user-target.server";
 import { problemResponse, v1JsonResponse } from "@/lib/http/problem";
 import { withV1Route } from "@/lib/http/route-handler.server";
-import { isPlatformLookupScopeSet } from "@/lib/voice/platform-scope";
+import { solePlatformScope } from "@/lib/provisioning/scope";
 
 export const dynamic = "force-dynamic";
 
@@ -78,7 +78,7 @@ export const PATCH = withV1Route(async function PATCH(request: NextRequest, ctx:
   // its whole life. Narrowing it would break Voice; widening it would make it
   // the one machine credential that reaches every organization AND acts.
   // Revoke it and register another instead.
-  if (scopes && isPlatformLookupScopeSet(client.scopes)) {
+  if (scopes && solePlatformScope(client.scopes) !== null) {
     return problemResponse("forbidden", 403, request, {
       detail: "The platform client's scope cannot be changed.",
       extra: { reason: "platform_client_scopes_fixed" },

@@ -86,6 +86,11 @@ export function buildOpenApiDocument(baseUrl: string): Record<string, unknown> {
         description:
           "DevResponse Voice's lookups, read only by the platform client holding exactly `platform.voice.lookup` (ADR-0003).",
       },
+      {
+        name: "Provisioning",
+        description:
+          "Organizations that an application makes and keeps for its customers, only for the client holding exactly `platform.organizations.provision` (ADR-0005).",
+      },
       { name: "API keys", description: "API-key governance (admin)." },
       { name: "OAuth clients", description: "OAuth2 client-credentials governance (admin)." },
       { name: "Audit", description: "Read the audit log." },
@@ -340,6 +345,46 @@ export function buildOpenApiDocument(baseUrl: string): Record<string, unknown> {
           type: "object",
           properties: { organization: ref("VoiceOrganization") },
           required: ["organization"],
+        },
+        ProvisionedOrganizationState: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            version: {
+              type: "integer",
+              minimum: 1,
+              description: "Grows with every change. One that is not newer changes nothing.",
+            },
+            name: { type: "string", minLength: 1, maxLength: 200 },
+            status: { type: "string", enum: ["active", "suspended", "archived"] },
+            members: {
+              type: "array",
+              maxItems: 1000,
+              description: "Everybody who belongs to it. Whoever is missing loses access.",
+              items: {
+                type: "object",
+                additionalProperties: false,
+                properties: {
+                  userId: { type: "string", description: "The `sub` of the person's tokens." },
+                  role: { type: "string", enum: ["admin", "member"] },
+                },
+                required: ["userId", "role"],
+              },
+            },
+          },
+          required: ["version", "name", "status", "members"],
+        },
+        ProvisionedOrganizationResult: {
+          type: "object",
+          properties: {
+            result: { type: "string", enum: ["created", "updated", "unchanged"] },
+            unknownMembers: {
+              type: "array",
+              items: { type: "string" },
+              description: "Members the kit has no account for. They were left out.",
+            },
+          },
+          required: ["result", "unknownMembers"],
         },
         VoiceUserEnvelope: {
           type: "object",
@@ -733,6 +778,28 @@ export function buildOpenApiDocument(baseUrl: string): Record<string, unknown> {
             "401": errRef("Unauthorized"),
             "403": errRef("Forbidden"),
             "404": errRef("NotFound"),
+          },
+        },
+        put: {
+          operationId: "provisionOrganization",
+          tags: ["Provisioning"],
+          summary: "Make an organization, or bring it to the given state",
+          description:
+            "Only the provisioning client, holding exactly `platform.organizations.provision`, calls this. It chooses the ID and sends the whole state, so a repeat is harmless. `409` when the ID belongs to an organization that was not made here, or to a deleted one.",
+          parameters: [pathId()],
+          security: [{ bearerAuth: ["platform.organizations.provision"] }],
+          requestBody: { required: true, ...json(ref("ProvisionedOrganizationState")) },
+          responses: {
+            "200": {
+              description: "Updated or unchanged",
+              ...json(ref("ProvisionedOrganizationResult")),
+            },
+            "201": { description: "Created", ...json(ref("ProvisionedOrganizationResult")) },
+            "400": errRef("BadRequest"),
+            "401": errRef("Unauthorized"),
+            "403": errRef("Forbidden"),
+            "409": errRef("Conflict"),
+            "429": errRef("RateLimited"),
           },
         },
       },

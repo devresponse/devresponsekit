@@ -28,6 +28,10 @@
       "description": "DevResponse Voice's lookups, read only by the platform client holding exactly `platform.voice.lookup` (ADR-0003)."
     },
     {
+      "name": "Provisioning",
+      "description": "Organizations that an application makes and keeps for its customers, only for the client holding exactly `platform.organizations.provision` (ADR-0005)."
+    },
+    {
       "name": "API keys",
       "description": "API-key governance (admin)."
     },
@@ -685,6 +689,86 @@
         },
         "required": [
           "organization"
+        ]
+      },
+      "ProvisionedOrganizationState": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Grows with every change. One that is not newer changes nothing."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "suspended",
+              "archived"
+            ]
+          },
+          "members": {
+            "type": "array",
+            "maxItems": 1000,
+            "description": "Everybody who belongs to it. Whoever is missing loses access.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "userId": {
+                  "type": "string",
+                  "description": "The `sub` of the person's tokens."
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "admin",
+                    "member"
+                  ]
+                }
+              },
+              "required": [
+                "userId",
+                "role"
+              ]
+            }
+          }
+        },
+        "required": [
+          "version",
+          "name",
+          "status",
+          "members"
+        ]
+      },
+      "ProvisionedOrganizationResult": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "unchanged"
+            ]
+          },
+          "unknownMembers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Members the kit has no account for. They were left out."
+          }
+        },
+        "required": [
+          "result",
+          "unknownMembers"
         ]
       },
       "VoiceUserEnvelope": {
@@ -1952,6 +2036,79 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "put": {
+        "operationId": "provisionOrganization",
+        "tags": [
+          "Provisioning"
+        ],
+        "summary": "Make an organization, or bring it to the given state",
+        "description": "Only the provisioning client, holding exactly `platform.organizations.provision`, calls this. It chooses the ID and sends the whole state, so a repeat is harmless. `409` when the ID belongs to an organization that was not made here, or to a deleted one.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "platform.organizations.provision"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProvisionedOrganizationState"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated or unchanged",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvisionedOrganizationResult"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvisionedOrganizationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           }
         }
       }

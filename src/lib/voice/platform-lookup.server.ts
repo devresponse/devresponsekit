@@ -8,11 +8,11 @@ import { resolveCallerDetailed, type ResolvedCaller } from "@/lib/api-auth/resol
 import { decideSecureAccess } from "@/lib/auth-status";
 import { getOrCreateRequestId } from "@/lib/http/request-id.server";
 import { problemResponse } from "@/lib/http/problem";
+import { solePlatformScope, type PlatformScope } from "@/lib/provisioning/scope";
 import { logPreAuthRefusal } from "@/lib/observability/pre-auth-refusal.server";
 import {
   PLATFORM_VOICE_LOOKUP_SCOPE,
   carriesPlatformLookupScope,
-  isPlatformLookupScopeSet,
 } from "@/lib/voice/platform-scope";
 
 /**
@@ -91,7 +91,7 @@ export async function requirePlatformLookup(
   const caller = resolution.caller;
   const credential = caller.jwt?.credential ?? null;
 
-  const problem = await platformCallerProblem(caller);
+  const problem = await platformCallerProblem(caller, PLATFORM_VOICE_LOOKUP_SCOPE);
   if (problem) {
     await auditEvent({
       eventType: AUDIT_EVENT,
@@ -118,13 +118,19 @@ export async function requirePlatformLookup(
   return { ok: true, grant: { caller, requestId, clientRowId: credential!.id } };
 }
 
-/** Why `caller` is not the platform client, or null when it is. */
-async function platformCallerProblem(caller: ResolvedCaller): Promise<string | null> {
+/**
+ * Why `caller` is not the platform client that holds exactly `scope`, or null
+ * when it is. Also the check of the provisioning client (ADR-0005).
+ */
+export async function platformCallerProblem(
+  caller: ResolvedCaller,
+  scope: PlatformScope,
+): Promise<string | null> {
   const credential = caller.jwt?.credential ?? null;
   if (caller.kind !== "jwt" || !credential || credential.kind !== "oauth_client") {
     return "not_platform_client";
   }
-  if (!isPlatformLookupScopeSet(caller.grantedScopes)) return "not_platform_scope";
+  if (solePlatformScope(caller.grantedScopes) !== scope) return "not_platform_scope";
   const client = await db
     .selectFrom("app_oauth_clients")
     .select(["status", "organization_id", "scopes"])
@@ -134,7 +140,7 @@ async function platformCallerProblem(caller: ResolvedCaller): Promise<string | n
     !client ||
     client.status !== "active" ||
     client.organization_id !== null ||
-    !isPlatformLookupScopeSet(client.scopes)
+    solePlatformScope(client.scopes) !== scope
   ) {
     return "not_platform_client";
   }

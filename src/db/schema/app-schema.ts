@@ -52,6 +52,18 @@ export interface AppDeletedOrganizationsTable {
   deleted_at: GeneratedTimestamp;
 }
 
+/**
+ * One row per organization that an application makes and keeps through
+ * `PUT /api/v1/organizations/{id}` (0005, ADR-0005), with the application's
+ * version of its newest state.
+ */
+export interface AppProvisionedOrganizationsTable {
+  organization_id: string;
+  version: ColumnType<string, number, number>;
+  created_at: GeneratedTimestamp;
+  updated_at: GeneratedTimestamp;
+}
+
 export interface AppProviderOrganizationsTable {
   id: Generated<string>;
   organization_id: string;
@@ -407,6 +419,7 @@ export interface AppDatabase {
   app_organizations: AppOrganizationsTable;
   app_deleted_organizations: AppDeletedOrganizationsTable;
   app_provider_organizations: AppProviderOrganizationsTable;
+  app_provisioned_organizations: AppProvisionedOrganizationsTable;
   app_organization_auth_settings: AppOrganizationAuthSettingsTable;
   app_organization_invitations: AppOrganizationInvitationsTable;
   app_users: AppUsersTable;

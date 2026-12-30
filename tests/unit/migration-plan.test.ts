@@ -120,8 +120,9 @@ const DELETED_ORGS = "0004-voice-deleted-organizations.sql";
 const PROVISIONED_ORGS = "0005-provisioned-organizations.sql";
 /** ADR-0006: the plan an organization is on. */
 const PLANS = "0006-organization-plans.sql";
+const ENROLMENTS = "0007-voice-enrolments-permission.sql";
 /** The core files after the consolidation, in apply order. */
-const LATER = [VOICE, DELETED_ORGS, PROVISIONED_ORGS, PLANS];
+const LATER = [VOICE, DELETED_ORGS, PROVISIONED_ORGS, PLANS, ENROLMENTS];
 const FOLDS = CONSOLIDATED_CORE_MIGRATIONS[RELEASE]!.folds;
 const LEGACY_IDS = FOLDS.map((fold) => fold.id);
 const EN_BASE = "locales/0000-email-templates-en.sql";
@@ -319,6 +320,7 @@ describe("missingCoreMigrations", () => {
       DELETED_ORGS,
       PROVISIONED_ORGS,
       PLANS,
+      ENROLMENTS,
     ]);
   });
 

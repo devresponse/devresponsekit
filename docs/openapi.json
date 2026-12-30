@@ -117,6 +117,7 @@
               "voice.credentials.manage": "voice.credentials.manage",
               "voice.billing.read": "voice.billing.read",
               "voice.billing.manage": "voice.billing.manage",
+              "voice.enrolments.manage": "voice.enrolments.manage",
               "voice.ops.read": "voice.ops.read",
               "voice.ops.manage": "voice.ops.manage"
             }

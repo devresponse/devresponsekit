@@ -19,9 +19,9 @@ import { loadVoiceKitTokenSpec } from "../helpers/voice-kit-token-spec";
  * tests read their rules and schemas from this same copy.
  */
 const VOICE_KIT_TOKEN_SPEC = {
-  version: 4,
-  voiceCommit: "f97a060a1ac5bf4fb553239f26e99d9f6b48405f",
-  sha256: "8f1cc3e1fdf1bc90eee7492dab71e8bb4391ef725edb64b08bd67ea046c1280b",
+  version: 5,
+  voiceCommit: "508944076c6b07dbb8a19896d5f6b7fe3b954b17",
+  sha256: "ba7d6515d091a7a9e8515719c6999cb0d0f4ea8107bcfa0e0fe41357e3365817",
 } as const;
 
 const SPEC_DIR = path.resolve(__dirname, "../../docs/contracts/voice");
@@ -39,7 +39,7 @@ describe("the Voice token spec copy", () => {
     expect(readme).toContain(VOICE_KIT_TOKEN_SPEC.sha256);
   });
 
-  it("lists the kit's ten Voice keys, in order, with the same descriptions", () => {
+  it("lists the kit's eleven Voice keys, in order, with the same descriptions", () => {
     expect(VOICE_PERMISSION_CATALOG.map(({ key, description }) => ({ key, description }))).toEqual(
       spec.permissions,
     );

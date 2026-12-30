@@ -10,12 +10,14 @@ import {
 } from "@/lib/admin/permissions";
 import { API_SCOPE_CATALOG, ungrantableScopes } from "@/lib/api-auth/scopes";
 import { BASELINE_ROLES } from "@/db/seeds/baseline-roles";
+import { PROVISIONED_ROLES } from "@/lib/provisioning/roles";
 import {
   VOICE_MEMBER_PERMISSION_KEYS,
   VOICE_OPERATOR_PERMISSIONS,
   VOICE_PERMISSION_CATALOG,
   VOICE_PERMISSION_DESCRIPTION_MAX_LENGTH,
   VOICE_PERMISSION_KEYS,
+  VOICE_PRODUCT_PERMISSIONS,
   isVoiceOperatorPermission,
   isVoicePermission,
 } from "@/lib/voice/permissions";
@@ -23,7 +25,7 @@ import type * as EnvModule from "@/lib/env";
 import type * as OperatorKeysModule from "@/lib/voice/operator-keys.server";
 
 /**
- * ADR-0003: the ten Voice keys in the kit's catalog, and the rules that keep
+ * ADR-0003: the eleven Voice keys in the kit's catalog, and the rules that keep
  * the two operator keys with the people a super admin names.
  */
 
@@ -40,8 +42,9 @@ vi.mock("@/lib/env", async () => {
 });
 
 describe("the Voice catalog", () => {
-  it("has ten keys, two of them the operator keys", () => {
-    expect(VOICE_PERMISSION_KEYS).toHaveLength(10);
+  it("has eleven keys: two operator keys, one for a product's server, eight for members", () => {
+    expect(VOICE_PERMISSION_KEYS).toHaveLength(11);
+    expect(VOICE_PRODUCT_PERMISSIONS).toEqual(["voice.enrolments.manage"]);
     expect(VOICE_MEMBER_PERMISSION_KEYS).toHaveLength(8);
     expect(VOICE_PERMISSION_KEYS.every(isVoicePermission)).toBe(true);
     expect(VOICE_PERMISSION_KEYS.filter(isVoiceOperatorPermission)).toEqual(
@@ -67,16 +70,15 @@ describe("the Voice catalog", () => {
     expect(ungrantableScopes(["voice.calls.read"], ["voice.calls.manage"])).toEqual([
       "voice.calls.manage",
     ]);
-    // `voice.*` covers the operator keys too, so it needs all ten.
+    // `voice.*` covers the operator keys too, so it needs all eleven.
     expect(ungrantableScopes(VOICE_MEMBER_PERMISSION_KEYS, ["voice.*"])).toEqual(["voice.*"]);
     expect(ungrantableScopes(VOICE_PERMISSION_KEYS, ["voice.*"])).toEqual([]);
   });
 
   it("is seeded by a core migration with the catalog's descriptions", () => {
-    const sql = readFileSync(
-      path.resolve(__dirname, "../../src/db/migrations/0003-voice-permissions.sql"),
-      "utf8",
-    );
+    const sql = ["0003-voice-permissions.sql", "0007-voice-enrolments-permission.sql"]
+      .map((file) => readFileSync(path.resolve(__dirname, "../../src/db/migrations", file), "utf8"))
+      .join("\n");
     for (const { key, description } of VOICE_PERMISSION_CATALOG) {
       expect(sql).toContain(`('${key}', '${description.replace(/'/g, "''")}')`);
     }
@@ -90,9 +92,14 @@ describe("the seeds", () => {
     for (const key of VOICE_MEMBER_PERMISSION_KEYS) expect(platformAdmin[2]).toContain(key);
   });
 
-  it("give no role either operator key", () => {
-    for (const [, , keys] of BASELINE_ROLES) {
+  it("give no role either operator key, or the key for a product's server", () => {
+    const roles = [
+      ...BASELINE_ROLES.map(([, , keys]) => keys),
+      ...Object.values(PROVISIONED_ROLES).map((role) => role.permissions),
+    ];
+    for (const keys of roles) {
       expect(keys.filter(isVoiceOperatorPermission)).toEqual([]);
+      for (const key of VOICE_PRODUCT_PERMISSIONS) expect(keys).not.toContain(key);
     }
     const devInit = readFileSync(path.resolve(__dirname, "../../src/db/seeds/dev-init.ts"), "utf8");
     expect(devInit).not.toMatch(/VOICE_PERMISSION_KEYS|voice\.ops\./);
@@ -207,10 +214,8 @@ describe("conferrablePermissions (AUTHZ-3)", () => {
   it("never lets anyone but a super admin at a browser confer an operator key", async () => {
     const { conferrablePermissions } = await import("@/lib/admin/grantable-permissions.server");
     const held = ["admin.roles.update", ...VOICE_PERMISSION_KEYS];
-    expect(conferrablePermissions(held, null)).toEqual([
-      "admin.roles.update",
-      ...VOICE_MEMBER_PERMISSION_KEYS,
-    ]);
-    expect(conferrablePermissions(held, ["voice.*"])).toEqual([...VOICE_MEMBER_PERMISSION_KEYS]);
+    const ordinary = VOICE_PERMISSION_KEYS.filter((key) => !isVoiceOperatorPermission(key));
+    expect(conferrablePermissions(held, null)).toEqual(["admin.roles.update", ...ordinary]);
+    expect(conferrablePermissions(held, ["voice.*"])).toEqual(ordinary);
   });
 });

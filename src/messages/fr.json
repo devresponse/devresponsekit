@@ -879,6 +879,9 @@
             "read": "Voir les forfaits, le compte de facturation, l'utilisation, les factures et l'historique de facturation",
             "manage": "Acheter, modifier ou résilier un forfait, fixer le plafond de dépassement, ouvrir le portail de facturation. Les numéros exigent aussi voice.agents.manage ; la facturation opérateur, voice.ops.manage"
           },
+          "enrolments": {
+            "manage": "Réservé au serveur d'un autre produit DevResponse : ouvrir le compte d'une entreprise que ce produit a vérifiée. Ne vaut que dans une organisation à laquelle Voice fait confiance"
+          },
           "ops": {
             "read": "Opérateur, dans l'organisation DevResponse uniquement : lire toutes les organisations ainsi que les fournisseurs, tâches et l'état de la plateforme ; agir pour une organisation en lecture seule",
             "manage": "Opérateur, dans l'organisation DevResponse uniquement : gérer les organisations, fournisseurs, exercices et tâches, et agir pour une organisation. La facturation exige aussi voice.billing.manage"

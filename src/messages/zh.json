@@ -879,6 +879,9 @@
             "read": "查看套餐、账单账户、用量、发票和账单历史",
             "manage": "购买、更改或取消套餐，设置超额上限并打开账单门户。购买号码还需要 voice.agents.manage；运营方的账单更改还需要 voice.ops.manage"
           },
+          "enrolments": {
+            "manage": "仅供其他 DevResponse 产品的服务器使用：为该产品已验证的商家开立账户。仅在 Voice 设为信任的组织中有效"
+          },
           "ops": {
             "read": "运营方，仅限 DevResponse 组织：查看所有组织以及平台的供应商、任务和健康状况；以只读方式代表组织操作",
             "manage": "运营方，仅限 DevResponse 组织：管理组织、供应商、演练和任务，并代表组织操作。账单更改还需要 voice.billing.manage"

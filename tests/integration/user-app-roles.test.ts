@@ -286,6 +286,18 @@ describe("POST /users/[id]/app-roles — assignment scoping", () => {
     );
   });
 
+  it("409 plan_role_read_only for a plan role, also to a SUPERADMIN (ADR-0006)", async () => {
+    accessGetter.mockResolvedValue(superadmin(["admin.roles.assign"]));
+    state.role = { id: ROLE, key: "plan.pro.v1", organization_id: null };
+    state.org = { id: ORG_A };
+    const res = await POST(jsonReq(body(ORG_A)), ctx);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: "plan_role_read_only" });
+    // Any other global role is still a SUPERADMIN's to give.
+    state.role = { id: ROLE, key: "auditor", organization_id: null };
+    expect((await POST(jsonReq(body(ORG_A)), ctx)).status).toBe(201);
+  });
+
   it("SUPERADMIN assigns an org-B role INSIDE org B (201) — same-org is the rule, not superadmin-ness", async () => {
     state.role = { id: ROLE, key: "editor", organization_id: ORG_B };
     state.org = { id: ORG_B };

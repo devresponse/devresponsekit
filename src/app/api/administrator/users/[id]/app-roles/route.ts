@@ -23,6 +23,7 @@ import {
   unheldPermissionKeys,
 } from "@/lib/admin/grantable-permissions.server";
 import { refuseUnconferrable } from "@/lib/admin/refusals.server";
+import { isPlanRole } from "@/lib/plans/plan-role";
 import { isResolvedUserResponse, resolveTargetUser } from "@/lib/admin/user-target.server";
 import { withAdminRoute } from "@/lib/http/route-handler.server";
 import { UUID_RE } from "@/lib/uuid";
@@ -164,6 +165,10 @@ export const POST = withAdminRoute(async function POST(request: NextRequest, ctx
   if (role.organization_id !== null && role.organization_id !== parsed.data.organizationId) {
     return adminErrorResponse("role_organization_mismatch", 409, request);
   }
+  // ADR-0006: an organization holds a plan role, never a person. Given to one,
+  // it would stand in for the person's own half of the rule. The other ways to
+  // give a role (a group, an invitation) take only the organization's own.
+  if (isPlanRole(role)) return adminErrorResponse("plan_role_read_only", 409, request);
   // Privilege-escalation guard (AUTHZ-3): a non-SUPERADMIN may assign only a
   // role whose conferred permissions are a subset of their own — otherwise
   // they could grant a user (including themselves) authority they lack. This

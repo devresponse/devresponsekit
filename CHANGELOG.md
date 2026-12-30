@@ -443,6 +443,16 @@ of 2.0.0's list below. Each entry names what to carry over.
 
 ### Fixed
 
+- An API key or token that may assign roles was refused every role with a Voice
+  permission since `0006`, because such roles also hold plan keys
+  (`voice.plan.*`) and no scope names one. For these keys the owner's own
+  permissions now decide (ADR-0006).
+- A super admin could give a plan role to a person, who then had its features
+  without a role of their own for them. It now answers 409
+  `plan_role_read_only`.
+- The Billing role, given in the console to somebody who also has another role,
+  disappeared with the next change that the application sent for the
+  organization (ADR-0005). It stays now.
 - One busy moment in the Voice UI used up the token endpoint's limit for all its
   users. A satellite's server sends everyone's session grant from its one
   address, and the per-IP bucket gives an address 10 tokens at once and then one

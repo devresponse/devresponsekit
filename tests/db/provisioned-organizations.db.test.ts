@@ -305,6 +305,40 @@ describe("provisionOrganization", () => {
     await provisionOrganization(id, state({ version: 2, members }));
     expect(await people(id)).toEqual({ owner: "active admin,extra" });
   });
+
+  it("keeps the Billing role beside another one, and takes it from whoever only had it or left", async () => {
+    const id = randomUUID();
+    const [owner, staff, books] = [
+      await person("owner"),
+      await person("staff"),
+      await person("books"),
+    ];
+    const at = (version: number, members: OrganizationState["members"]) =>
+      provisionOrganization(id, state({ version, members }));
+    await at(1, [
+      { userId: owner, role: "owner" },
+      { userId: staff, role: "staff" },
+      { userId: books, role: "billing" },
+    ]);
+    // The owner gives it in the console, which the application never hears of.
+    await sql`
+      insert into app_user_roles (app_user_id, organization_id, role_id)
+      select u.id, ${id}, r.id from app_users u, app_roles r
+       where u.better_auth_user_id = ${staff} and r.organization_id = ${id} and r.key = 'billing'
+    `.execute(db);
+    await at(2, [
+      { userId: owner, role: "owner" },
+      { userId: staff, role: "manager" },
+      { userId: books, role: "staff" },
+    ]);
+    expect(await people(id)).toEqual({
+      owner: "active owner",
+      staff: "active billing,manager",
+      books: "active staff",
+    });
+    await at(3, [{ userId: owner, role: "owner" }]);
+    expect((await people(id)).staff).toBe("blocked");
+  });
 });
 
 describe("one provisioning client (0005)", () => {

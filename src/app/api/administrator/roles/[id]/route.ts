@@ -17,6 +17,7 @@ import {
 } from "@/lib/admin/roles.server";
 import { lockedRoleEtag, ROLE_ETAG_COLUMNS, roleEtag } from "@/lib/admin/record-etag.server";
 import { isUuid } from "@/lib/admin/user-target.server";
+import { isPlanRole } from "@/lib/plans/plan-role";
 import { ifMatchPinsVersion, ifMatchSatisfied } from "@/lib/api-auth/etag";
 import { withAdminRoute } from "@/lib/http/route-handler.server";
 
@@ -118,6 +119,8 @@ export const PATCH = withAdminRoute(async function PATCH(request: NextRequest, c
   if (!canAccessOrg(guard.access, existing.organization_id)) {
     return adminErrorResponse("not_found", 404, request);
   }
+  // ADR-0006: a plan role is billing's.
+  if (isPlanRole(existing)) return adminErrorResponse("plan_role_read_only", 409, request);
 
   const ifMatch = request.headers.get("if-match");
   const outcome = await db.transaction().execute(async (trx) => {
@@ -205,6 +208,8 @@ export const DELETE = withAdminRoute(async function DELETE(
   if (!canAccessOrg(guard.access, existing.organization_id)) {
     return adminErrorResponse("not_found", 404, request);
   }
+  // ADR-0006: a plan role is billing's.
+  if (isPlanRole(existing)) return adminErrorResponse("plan_role_read_only", 409, request);
 
   try {
     await db.transaction().execute(async (trx) => {

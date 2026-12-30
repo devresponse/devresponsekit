@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { ADMIN_PERMISSION_CATALOG, SUPERADMIN_PERMISSION } from "@/lib/admin/permissions";
 import { VOICE_PERMISSION_CATALOG } from "@/lib/voice/permissions";
+import { VOICE_PLAN_PERMISSION_CATALOG } from "@/lib/voice/plan-permissions";
 
 /**
  * Drift guard between the CORE migrations' baseline `app_permissions` seed and
@@ -79,14 +80,15 @@ describe("core migrations ↔ ADMIN_PERMISSION_CATALOG sync", () => {
   });
 });
 
-describe("core migrations ↔ VOICE_PERMISSION_CATALOG sync (ADR-0003)", () => {
+describe("core migrations ↔ VOICE_PERMISSION_CATALOG sync (ADR-0003, ADR-0006)", () => {
   const seeded = collectSeededPermissions();
 
   it("seeds every Voice key with the exact catalog description, and no other voice.* key", () => {
-    for (const { key, description } of VOICE_PERMISSION_CATALOG) {
+    const catalog = [...VOICE_PERMISSION_CATALOG, ...VOICE_PLAN_PERMISSION_CATALOG];
+    for (const { key, description } of catalog) {
       expect(seeded.get(key), `description drift for '${key}'`).toBe(description);
     }
-    const catalogKeys = new Set(VOICE_PERMISSION_CATALOG.map((p) => p.key));
+    const catalogKeys = new Set(catalog.map((p) => p.key));
     const unknown = [...seeded.keys()].filter(
       (key) => key.startsWith("voice.") && !catalogKeys.has(key),
     );

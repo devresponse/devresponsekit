@@ -99,6 +99,15 @@ describe("PUT /api/v1/organizations/{id}", () => {
     );
   });
 
+  it.each(["owner", "manager", "staff", "billing", "admin", "member"])(
+    "takes a member as %s",
+    async (role) => {
+      const members = [{ userId: "ba-owner", role }];
+      expect((await put({ ...STATE, members })).status).toBe(201);
+      expect(provisionOrganization).toHaveBeenCalledWith(ORG, { ...STATE, members });
+    },
+  );
+
   it("answers an update with 200 and names the members it does not know", async () => {
     provisionOrganization.mockResolvedValue({ outcome: "updated", unknownMembers: ["ba-gone"] });
     const res = await put(STATE);

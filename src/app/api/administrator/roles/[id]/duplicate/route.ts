@@ -15,7 +15,9 @@ import {
 } from "@/lib/admin/grantable-permissions.server";
 import { refuseUnconferrable } from "@/lib/admin/refusals.server";
 import { isUuid } from "@/lib/admin/user-target.server";
+import { isPlanRole } from "@/lib/plans/plan-role";
 import { withAdminRoute } from "@/lib/http/route-handler.server";
+import { roleHeldPermissions } from "@/lib/auth-status";
 
 export const dynamic = "force-dynamic";
 
@@ -71,6 +73,8 @@ export const POST = withAdminRoute(async function POST(request: NextRequest, ctx
   if (!canAccessOrg(guard.access, source.organization_id)) {
     return adminErrorResponse("not_found", 404, request);
   }
+  // ADR-0006: a copy would be a plan role that billing doesn't know.
+  if (isPlanRole(source)) return adminErrorResponse("plan_role_read_only", 409, request);
 
   // Privilege-escalation guard (AUTHZ-3): a non-SUPERADMIN may duplicate a
   // role only when its permissions are a subset of their own — otherwise the
@@ -81,7 +85,10 @@ export const POST = withAdminRoute(async function POST(request: NextRequest, ctx
   // audited (F-58).
   if (!(isSuperadmin(guard.access) && guard.grantedScopes === null)) {
     const conferred = await permissionKeysForRoles([source.id]);
-    const conferrable = conferrablePermissions(guard.access.permissions, guard.grantedScopes);
+    const conferrable = conferrablePermissions(
+      roleHeldPermissions(guard.access),
+      guard.grantedScopes,
+    );
     const unheld = unheldPermissionKeys(conferrable, conferred);
     if (unheld.length > 0) {
       return refuseUnconferrable(guard, request, {

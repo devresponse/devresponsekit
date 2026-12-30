@@ -11,6 +11,7 @@
  * only exports static data and pure predicates over it.
  */
 import { VOICE_PERMISSION_KEYS } from "@/lib/voice/permissions";
+import { VOICE_PLAN_PERMISSION_KEYS } from "@/lib/voice/plan-permissions";
 
 export interface AdminPermissionDescriptor {
   key: string;
@@ -109,6 +110,8 @@ export const SUPERUSER_PERMISSIONS: ReadonlyArray<string> = [
   // they are an active member of. The token endpoint still mints the two
   // operator keys only for the operator organization.
   ...VOICE_PERMISSION_KEYS,
+  // ADR-0006: and every key that depends on a plan, whatever the plan.
+  ...VOICE_PLAN_PERMISSION_KEYS,
 ];
 
 /**

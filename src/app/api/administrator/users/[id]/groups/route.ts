@@ -21,6 +21,7 @@ import { refuseUnconferrable } from "@/lib/admin/refusals.server";
 import { isResolvedUserResponse, resolveTargetUser } from "@/lib/admin/user-target.server";
 import { withAdminRoute } from "@/lib/http/route-handler.server";
 import { UUID_RE } from "@/lib/uuid";
+import { roleHeldPermissions } from "@/lib/auth-status";
 
 export const dynamic = "force-dynamic";
 
@@ -124,7 +125,10 @@ export const POST = withAdminRoute(async function POST(request: NextRequest, ctx
   // audited (F-58) under the action name of its group-centric twin.
   if (!(isSuperadmin(guard.access) && guard.grantedScopes === null)) {
     const conferred = await permissionKeysForGroup(group.id);
-    const conferrable = conferrablePermissions(guard.access.permissions, guard.grantedScopes);
+    const conferrable = conferrablePermissions(
+      roleHeldPermissions(guard.access),
+      guard.grantedScopes,
+    );
     const unheld = unheldPermissionKeys(conferrable, conferred);
     if (unheld.length > 0) {
       return refuseUnconferrable(guard, request, {
@@ -218,7 +222,10 @@ export const DELETE = withAdminRoute(async function DELETE(
   // audited (F-58).
   if (!(isSuperadmin(guard.access) && guard.grantedScopes === null)) {
     const conferred = await permissionKeysForGroup(group.id);
-    const conferrable = conferrablePermissions(guard.access.permissions, guard.grantedScopes);
+    const conferrable = conferrablePermissions(
+      roleHeldPermissions(guard.access),
+      guard.grantedScopes,
+    );
     const unheld = unheldPermissionKeys(conferrable, conferred);
     if (unheld.length > 0) {
       return refuseUnconferrable(guard, request, {

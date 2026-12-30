@@ -19,6 +19,7 @@ import { GROUP_ETAG_COLUMNS, groupEtag, lockedGroupEtag } from "@/lib/admin/reco
 import { isUuid } from "@/lib/admin/user-target.server";
 import { ifMatchPinsVersion, ifMatchSatisfied } from "@/lib/api-auth/etag";
 import { withAdminRoute } from "@/lib/http/route-handler.server";
+import { roleHeldPermissions } from "@/lib/auth-status";
 
 export const dynamic = "force-dynamic";
 
@@ -199,7 +200,10 @@ export const DELETE = withAdminRoute(async function DELETE(
   // take that set from one to zero.
   if (!(isSuperadmin(guard.access) && guard.grantedScopes === null)) {
     const conferred = await permissionKeysForGroup(existing.id);
-    const conferrable = conferrablePermissions(guard.access.permissions, guard.grantedScopes);
+    const conferrable = conferrablePermissions(
+      roleHeldPermissions(guard.access),
+      guard.grantedScopes,
+    );
     const unheld = unheldPermissionKeys(conferrable, conferred);
     if (unheld.length > 0) {
       await auditOrgAction("admin.group.delete_denied", "denied", {

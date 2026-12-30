@@ -152,6 +152,13 @@ of 2.0.0's list below. Each entry names what to carry over.
 
 ### Added
 
+- **An organization's plan is a role (ADR-0006).** Voice's billing says which tier an
+  organization is on with `PUT /api/v1/organizations/{id}/plan`, and the eight new
+  `voice.plan.*` permissions count only while that tier has them. Only a client that
+  holds exactly `platform.plans.write` may call it. Organizations that an application
+  makes now get the roles Owner, Manager, Staff and Billing. Migration
+  `0006-organization-plans.sql` (eight permissions, one table, one index, and the new
+  keys for roles that hold the matching Voice permission) must run before the deploy.
 - **Organizations made by an application (ADR-0005).** `PUT /api/v1/organizations/{id}`
   makes an organization, or brings one made this way to the given name, status and
   members. Only a client that holds exactly `platform.organizations.provision` may call

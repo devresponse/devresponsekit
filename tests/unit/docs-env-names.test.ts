@@ -44,6 +44,8 @@ const EXTERNAL: Readonly<Record<string, string>> = {
   NEXT_MANUAL_SIG_HANDLE:
     "read by Next.js itself; docs/docker.md says not to set it (src/lib/shutdown.server.ts)",
   GIT_SHA: "the operator's shell variable in docs/docker.md's build commands",
+  KIT_PLANS_CLIENT_ID: "Voice's own setting: its client for organizations' plans (ADR-0006)",
+  KIT_PLANS_CLIENT_SECRET: "Voice's own setting: that client's secret",
   API_TOKEN: "the reader's own variable in docs/api.md's client example",
   SENTRY_TRACE_LIFECYCLE:
     "read by the Sentry server and edge SDKs; docs/observability.md explains why the configs' traceLifecycle pin overrides it (R11)",

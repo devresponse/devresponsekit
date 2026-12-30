@@ -466,8 +466,9 @@ const RELEASE = "0002-release.sql";
 const VOICE = "0003-voice-permissions.sql";
 const DELETED_ORGS = "0004-voice-deleted-organizations.sql";
 const PROVISIONED_ORGS = "0005-provisioned-organizations.sql";
+const PLANS = "0006-organization-plans.sql";
 const FILES = new Map(
-  [BASE, RELEASE, VOICE, DELETED_ORGS, PROVISIONED_ORGS].map((id) => [
+  [BASE, RELEASE, VOICE, DELETED_ORGS, PROVISIONED_ORGS, PLANS].map((id) => [
     id,
     readFileSync(path.join(MIGRATIONS, id), "utf8"),
   ]),
@@ -478,6 +479,7 @@ const laterRows = (): LedgerRow[] => [
   { id: VOICE, checksum: sum(VOICE) },
   { id: DELETED_ORGS, checksum: sum(DELETED_ORGS) },
   { id: PROVISIONED_ORGS, checksum: sum(PROVISIONED_ORGS) },
+  { id: PLANS, checksum: sum(PLANS) },
 ];
 const FOLDS = CONSOLIDATED_CORE_MIGRATIONS[RELEASE]!.folds;
 const foldRows = (): LedgerRow[] => FOLDS.map((fold) => ({ id: fold.id, checksum: fold.checksum }));
@@ -501,7 +503,7 @@ describe("evaluateLedger", () => {
       warnings: [],
     });
     expect(evaluateLedger([], FILES).reasons).toEqual([
-      `the ledger lacks ${BASE}, ${RELEASE}, ${VOICE}, ${DELETED_ORGS}, ${PROVISIONED_ORGS}`,
+      `the ledger lacks ${BASE}, ${RELEASE}, ${VOICE}, ${DELETED_ORGS}, ${PROVISIONED_ORGS}, ${PLANS}`,
     ]);
   });
 
@@ -570,6 +572,7 @@ describe("evaluateLedger", () => {
       [VOICE, FILES.get(VOICE)!],
       [DELETED_ORGS, FILES.get(DELETED_ORGS)!],
       [PROVISIONED_ORGS, FILES.get(PROVISIONED_ORGS)!],
+      [PLANS, FILES.get(PLANS)!],
     ]);
     expect(evaluateLedger(rows, files)).toEqual({
       status: "ok",

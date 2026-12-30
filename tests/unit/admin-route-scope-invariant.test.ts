@@ -124,6 +124,9 @@ const V1_EXEMPT: Record<string, string> = {
   // ADR-0005: the one deliberate cross-tenant machine write.
   "api/v1/organizations/[id]/route.ts#PUT":
     "an application keeps the organizations it made: only the provisioning client (exactly platform.organizations.provision, no organization) passes requireOrganizationProvisioning, which the caller resolver refuses everywhere else; it changes only the rows of app_provisioned_organizations, every change audited",
+  // ADR-0006: Voice's billing says which plan each organization is on.
+  "api/v1/organizations/[id]/plan/route.ts#PUT":
+    "only the client holding exactly platform.plans.write, with no organization, passes requireOrganizationPlans, which the caller resolver refuses everywhere else; it changes only app_organization_plans and the plan roles, every change audited",
 };
 
 // Review #28: every OTHER `src/app/api/**` handler (outside administrator/**

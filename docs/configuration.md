@@ -418,7 +418,9 @@ The kit issues the tokens and answers the lookups DevResponse Voice uses (ADR-00
 
    Each URL is `VOICE_PUBLIC_ORIGIN` followed by exactly `/mcp/voice` or `/mcp/operator`. Leave the second service out if nobody runs the platform from Claude. The platform client of step 5 must exist: Voice exchanges the app's token with it. What a person can do is still their roles' `voice.*` permissions, read again at each exchange.
 
-**Letting an application make organizations** (ADR-0005): register its client as in step 5 above, with `scopes: ["platform.organizations.provision"]` and the application's name. One such client can be active. Give `clientId` and `clientSecret` to the application's server, which exchanges them at `/api/v1/auth/token` and calls `PUT /api/v1/organizations/{id}`. The two platform scopes never go on one client.
+**Letting an application make organizations** (ADR-0005): register its client as in step 5 above, with `scopes: ["platform.organizations.provision"]` and the application's name. One such client can be active. Give `clientId` and `clientSecret` to the application's server, which exchanges them at `/api/v1/auth/token` and calls `PUT /api/v1/organizations/{id}`. Two platform scopes never go on one client.
+
+**Letting Voice's billing say which plan an organization is on** (ADR-0006): register a third client the same way, with `scopes: ["platform.plans.write"]` and the name "DevResponse Voice billing". Put `clientId` and `clientSecret` in Voice's `KIT_PLANS_CLIENT_ID` and `KIT_PLANS_CLIENT_SECRET`. Without it Voice still enforces every plan itself, and nobody but super admins and the operator's organization holds a `voice.plan.*` permission here.
 
 ### AI agent gateway (MCP)
 

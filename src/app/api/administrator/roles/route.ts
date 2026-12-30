@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { sql } from "kysely";
+import { isPlanRole } from "@/lib/plans/plan-role";
 import { createRoleSchema } from "@/lib/validation/roles";
 import { db } from "@/db/database";
 import { isForeignKeyViolation, isUniqueViolation } from "@/db/pg-errors";
@@ -245,6 +246,11 @@ export const POST = withAdminRoute(async function POST(request: NextRequest) {
     return refuseWithoutCrossOrgReach(guard, request, "role_create", {
       requestedGlobal: orgId === null,
     });
+  }
+
+  // ADR-0006: a tier's own key. Only `PUT /api/v1/organizations/{id}/plan` makes one.
+  if (isPlanRole({ organization_id: orgId, key: input.key })) {
+    return adminErrorResponse("plan_role_read_only", 409, request);
   }
 
   // Fast path for a global key that is already taken. Two concurrent creates

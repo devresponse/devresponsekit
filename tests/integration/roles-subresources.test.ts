@@ -214,6 +214,41 @@ beforeEach(async () => {
 });
 afterEach(() => vi.resetModules());
 
+describe("a plan role is billing's (ADR-0006)", () => {
+  it("keeps its permissions and has no copy, also for a super admin", async () => {
+    accessGetter.mockResolvedValue(superadmin(["admin.roles.update", "admin.roles.create"]));
+    state.role = { ...state.role!, organization_id: null, key: "plan.pro.v1" };
+    const ids = { ids: ["admin.users.read"] };
+    for (const res of [
+      await permsPOST(req("permissions", { method: "POST", body: ids }), ctx),
+      await permsDELETE(req("permissions", { method: "DELETE", body: ids }), ctx),
+      await permsPATCH(
+        req("permissions", { method: "PATCH", body: { add: ["admin.users.read"] } }),
+        ctx,
+      ),
+      await duplicatePOST(req("duplicate", { method: "POST" }), ctx),
+    ]) {
+      expect(res.status).toBe(409);
+      expect((await res.json()).error).toBe("plan_role_read_only");
+    }
+    expect(state.writes).toEqual([]);
+  });
+});
+
+describe("a role with a key that the actor's plan holds back (ADR-0006)", () => {
+  it("can be given by somebody whose own role has it", async () => {
+    state.catalogPerms = [{ id: "p1", key: "voice.plan.texts" }];
+    const body = { ids: ["voice.plan.texts"] };
+    accessGetter.mockResolvedValue(orgAdmin(["admin.roles.update"]));
+    expect((await permsPOST(req("permissions", { method: "POST", body }), ctx)).status).toBe(403);
+    accessGetter.mockResolvedValue({
+      ...orgAdmin(["admin.roles.update"]),
+      withheldByPlan: ["voice.plan.texts"],
+    });
+    expect((await permsPOST(req("permissions", { method: "POST", body }), ctx)).status).toBe(200);
+  });
+});
+
 describe("roles/[id]/permissions — org scoping + superuser guard", () => {
   it("GET 200 for an ORG ADMIN's own-org role", async () => {
     accessGetter.mockResolvedValue(orgAdmin(["admin.roles.read"]));

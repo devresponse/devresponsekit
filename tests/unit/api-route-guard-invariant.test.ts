@@ -74,6 +74,9 @@ const EXEMPT: Record<string, string> = {
   // provisioning client, never a cookie session, so there is no CSRF surface.
   "api/v1/organizations/[id]/route.ts#PUT":
     "one OAuth client's bearer token only (a cookie session is refused, 403); requireOrganizationProvisioning authorizes it",
+  // ADR-0006: the same, for the one client that sets plans.
+  "api/v1/organizations/[id]/plan/route.ts#PUT":
+    "one OAuth client's bearer token only (a cookie session is refused, 403); requireOrganizationPlans authorizes it",
 };
 
 function walk(dir: string): string[] {

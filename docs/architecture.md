@@ -267,7 +267,7 @@ A credential's authority is the **intersection of its scopes and its owner's per
 
 ### Access-control design decisions
 
-Two load-bearing decisions are referenced throughout the code as **ADR-0001** (three-tier access control) and **ADR-0002** (organization groups). This section is their canonical home — the standalone ADR files have been retired into it. **ADR-0003** records how the kit serves DevResponse Voice, **ADR-0004** how a person lets an outside app act for them, and **ADR-0005** how an application makes organizations for its customers.
+Two load-bearing decisions are referenced throughout the code as **ADR-0001** (three-tier access control) and **ADR-0002** (organization groups). This section is their canonical home — the standalone ADR files have been retired into it. **ADR-0003** records how the kit serves DevResponse Voice, **ADR-0004** how a person lets an outside app act for them, **ADR-0005** how an application makes organizations for its customers, and **ADR-0006** how an organization's plan limits what its people may do.
 
 #### ADR-0001 — three tiers, one boundary module
 
@@ -402,11 +402,22 @@ sequenceDiagram
 
 An application whose customers are organizations, such as AlloPages with one organization per claimed business, makes and keeps them in the kit with one call: `PUT /api/v1/organizations/{id}` (`src/lib/provisioning/`). Products that trust the kit for organizations, such as DevResponse Voice, then find them there.
 
-- **The application decides, the kit holds a copy.** The application chooses the ID and sends the whole state: name, status (`active`, `suspended`, `archived`) and members, each `admin` or `member`. A version that grows with every change makes repeats and late older calls harmless. A change that somebody makes to these members in the console is replaced by the next call.
+- **The application decides, the kit holds a copy.** The application chooses the ID and sends the whole state: name, status (`active`, `suspended`, `archived`) and members, each with one of the roles below. A version that grows with every change makes repeats and late older calls harmless. A change that somebody makes to these members in the console is replaced by the next call.
 - **It reaches only what it made.** `app_provisioned_organizations` (`0005`) lists those organizations. An ID that belongs to any other organization, or to a deleted one, answers `409`.
 - **It never touches an account.** Somebody who is blocked, suspended or banned stays so. A person without an account is left out and named in the answer.
-- **Two roles**, made with the organization: `admin` with the four permissions of the seed's Administrator, and `member` with the shell only. Whoever is no longer a member loses every role there and the membership becomes `blocked`; the row stays, because deleting it would leave group memberships behind (F-12). Roles an operator adds for somebody who stays are kept.
+- **Four roles**, made with the organization (`src/lib/provisioning/roles.ts`): `owner` with everything in the organization, `manager` with calls, agents, knowledge and outbound, `staff` with calls and messages, and `billing` with the plan and invoices only. The two from before, `admin` with the four permissions of the seed's Administrator and `member` with the shell only, are still made when a member is sent with one. Whoever is no longer a member loses every role there and the membership becomes `blocked`; the row stays, because deleting it would leave group memberships behind (F-12). Roles an operator adds for somebody who stays are kept.
 - **One client**, under the rules of Voice's platform client (ADR-0003): the scope `platform.organizations.provision` is not in the catalog and no permission, one active client holds it alone and without an organization, only a super admin at a browser registers it, and the caller resolver refuses it on every other route. Every change is audited as `organization.provisioned`.
+
+#### ADR-0006 — an organization's plan is a role
+
+DevResponse Voice sells tiers, and a tier unlocks features for a whole organization. The tier is therefore a role that the **organization** holds, and it is a ceiling: a person may use such a feature only when a role of their own holds its key **and** the organization's plan role does too.
+
+- **Its own keys**, `voice.plan.<feature>` (`src/lib/voice/plan-permissions.ts`), eight today. No other key depends on a plan, so managing people, seeing invoices and buying a plan always work, also after a plan ended. The existing `voice.*` keys don't fit: `voice.outbound.manage`, for one, also opens general settings.
+- **A plan role** is a global role with the key `plan.<tier>.v<version>`, one for each version of a tier's terms, in the ordinary role tables. `app_organization_plans` (`0006`) says which one an organization holds, with Voice's version and an optional end. No row, or an end that has passed, means no plan key.
+- **One writer**: `PUT /api/v1/organizations/{id}/plan`, for Voice's billing, under the rules of the two other platform clients (ADR-0003, ADR-0005) with its own scope, `platform.plans.write`. It works for every organization, not only for those that an application made. A version that grows makes repeats and late older calls harmless, a feature this kit doesn't know is left out and named, and every change is audited as `organization.plan_set`. The administrator console shows a plan role and refuses to make, change, copy or delete one (`plan_role_read_only`), also to a super admin.
+- **One check**, in `getUserAccessContext`, so sessions, API keys, tokens and the applications that read these permissions agree. Super admins and the operator's own organization (`VOICE_OPERATOR_ORG_ID`) are exempt. What the plan holds back is returned beside the permissions (`withheldByPlan`), and only the test of what somebody may **give** counts it (AUTHZ-3, `roleHeldPermissions`): an owner on the free plan can still hand out the owner role.
+- **Voice decides for itself.** It refuses what a tier lacks at once, from its own record (`plan_required`), so a late or missing copy here never gives anybody a feature. The plan keys are not part of the token contract (`docs/contracts/voice/kit-token.json`), and a Voice token doesn't carry them.
+- **Roles that existed before** `0006` get the plan keys that go with a Voice permission they already hold, so a tier works for them without a step by hand. Organizations made in the console keep the roles that their administrators make.
 
 ## 5. Data model
 
@@ -442,7 +453,7 @@ erDiagram
 
 | Domain | Tables |
 | --- | --- |
-| Identity & org | `app_users`, `app_organizations`, `app_organization_memberships`, `app_provider_organizations`, `app_deleted_organizations` (ADR-0003), `app_provisioned_organizations` (ADR-0005) |
+| Identity & org | `app_users`, `app_organizations`, `app_organization_memberships`, `app_provider_organizations`, `app_deleted_organizations` (ADR-0003), `app_provisioned_organizations` (ADR-0005), `app_organization_plans` (ADR-0006) |
 | Sign-up policy & invitations | `app_organization_auth_settings`, `app_organization_invitations` |
 | RBAC | `app_roles`, `app_permissions`, `app_role_permissions`, `app_user_roles` |
 | Groups (ADR-0002) | `app_groups`, `app_group_roles`, `app_group_memberships` |

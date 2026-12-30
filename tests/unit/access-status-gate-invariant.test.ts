@@ -66,7 +66,7 @@ const UNGATED: Record<string, string> = {
   "lib/api-auth/resolve-caller.server.ts#resolveCallerDetailed":
     "the caller resolver itself; status and permission checks are the guard's (see its doc comment)",
   // Gated, in a function the scan cannot follow into another file.
-  "lib/provisioning/guard.server.ts#requireOrganizationProvisioning":
+  "lib/provisioning/guard.server.ts#requireApplication":
     "platformCallerProblem applies decideSecureAccess to the client's service user; tests/integration/api-v1-provision-organization.test.ts proves a suspended one is refused",
   // Resolves someone OTHER than the caller, whose status is the point.
   "lib/admin/user-target.server.ts#targetOutranksActor":

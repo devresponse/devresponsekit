@@ -5,6 +5,7 @@ import { canAccessOrg } from "@/lib/admin/access-scope.server";
 import { roleEtag } from "@/lib/admin/record-etag.server";
 import { AdminError, loadRoleOrThrow } from "@/lib/admin/roles.server";
 import { isUuid } from "@/lib/admin/user-target.server";
+import { isPlanRole } from "@/lib/plans/plan-role";
 import { Badge } from "@/components/ui/badge";
 import { RoleDetailTabs } from "./_role-detail-tabs";
 
@@ -57,7 +58,9 @@ export default async function AdministratorRoleDetailPage({
 
   const t = await getTranslations({ locale, namespace: "administrator.roles" });
 
-  const canUpdate = guard.access.permissions.includes("admin.roles.update");
+  // ADR-0006: a plan role is billing's, so nobody changes it here.
+  const planRole = isPlanRole(role);
+  const canUpdate = !planRole && guard.access.permissions.includes("admin.roles.update");
   // F-67: each member links to the user page, guarded on `admin.users.read`.
   const canReadUsers = guard.access.permissions.includes("admin.users.read");
 
@@ -69,6 +72,7 @@ export default async function AdministratorRoleDetailPage({
           <p className="text-muted-foreground text-sm">
             <code className="text-xs">{role.key}</code>
           </p>
+          {planRole ? <p className="text-muted-foreground text-sm">{t("planRoleNote")}</p> : null}
         </div>
         <Badge variant="outline">
           {role.organization_id === null ? t("scope.global") : t("scope.org")}

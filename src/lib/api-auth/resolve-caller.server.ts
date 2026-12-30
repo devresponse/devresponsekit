@@ -142,6 +142,11 @@ export interface ResolveCallerOptions {
    * `PUT /api/v1/organizations/{id}` passes it.
    */
   allowOrganizationProvisioning?: boolean;
+  /**
+   * ADR-0006: the same for `platform.plans.write`. Only
+   * `PUT /api/v1/organizations/{id}/plan` passes it.
+   */
+  allowOrganizationPlans?: boolean;
 }
 
 /** Extracts the `Bearer` token (if any) from the Authorization header. */
@@ -265,10 +270,12 @@ export async function resolveCallerDetailed(
       // ADR-0003: the platform client's token opens the two Voice lookups and
       // nothing else. Checked on the claim AND on the capped set, so neither a
       // token minted before a scope change nor one minted after it slips by.
-      // ADR-0005: likewise the provisioning client's, for its own route.
+      // ADR-0005 and ADR-0006: likewise the two other platform clients', each
+      // for its own route.
       const admitted: Record<PlatformScope, boolean | undefined> = {
         "platform.voice.lookup": options.allowPlatformLookup,
         "platform.organizations.provision": options.allowOrganizationProvisioning,
+        "platform.plans.write": options.allowOrganizationPlans,
       };
       if (
         [...platformScopesIn(verified.scopes), ...platformScopesIn(grantedScopes)].some(

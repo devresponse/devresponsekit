@@ -64,6 +64,16 @@ export interface AppProvisionedOrganizationsTable {
   updated_at: GeneratedTimestamp;
 }
 
+/** The plan role an organization holds (0006, ADR-0006), with Voice's version of the newest one. */
+export interface AppOrganizationPlansTable {
+  organization_id: string;
+  role_id: string;
+  version: ColumnType<string, number, number>;
+  ends_at: ColumnType<Date | null, Date | null, Date | null>;
+  created_at: GeneratedTimestamp;
+  updated_at: GeneratedTimestamp;
+}
+
 export interface AppProviderOrganizationsTable {
   id: Generated<string>;
   organization_id: string;
@@ -420,6 +430,7 @@ export interface AppDatabase {
   app_deleted_organizations: AppDeletedOrganizationsTable;
   app_provider_organizations: AppProviderOrganizationsTable;
   app_provisioned_organizations: AppProvisionedOrganizationsTable;
+  app_organization_plans: AppOrganizationPlansTable;
   app_organization_auth_settings: AppOrganizationAuthSettingsTable;
   app_organization_invitations: AppOrganizationInvitationsTable;
   app_users: AppUsersTable;

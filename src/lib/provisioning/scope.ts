@@ -15,8 +15,19 @@ import { PLATFORM_VOICE_LOOKUP_SCOPE } from "@/lib/voice/platform-scope";
  */
 export const ORGANIZATION_PROVISION_SCOPE = "platform.organizations.provision";
 
+/**
+ * The scope of Voice's billing, which says which plan an organization is on
+ * (ADR-0006): `PUT /api/v1/organizations/{id}/plan`, and nothing else. The
+ * same rules, for the same reason.
+ */
+export const ORGANIZATION_PLAN_SCOPE = "platform.plans.write";
+
 /** Every scope outside the catalog that a platform client can hold. */
-export const PLATFORM_SCOPES = [PLATFORM_VOICE_LOOKUP_SCOPE, ORGANIZATION_PROVISION_SCOPE] as const;
+export const PLATFORM_SCOPES = [
+  PLATFORM_VOICE_LOOKUP_SCOPE,
+  ORGANIZATION_PROVISION_SCOPE,
+  ORGANIZATION_PLAN_SCOPE,
+] as const;
 export type PlatformScope = (typeof PLATFORM_SCOPES)[number];
 
 /** The platform scopes that `scopes` names, alone or beside others. */

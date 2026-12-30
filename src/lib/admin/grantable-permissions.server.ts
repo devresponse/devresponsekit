@@ -4,6 +4,7 @@ import { db } from "@/db/database";
 import type { AppDatabase } from "@/db/schema/app-schema";
 import { scopesAuthorize } from "@/lib/api-auth/scopes";
 import { isVoiceOperatorPermission } from "@/lib/voice/permissions";
+import { dependsOnPlan } from "@/lib/voice/plan-permissions";
 
 /**
  * Privilege-escalation guard helpers (AUTHZ-3).
@@ -327,7 +328,12 @@ export function unheldPermissionKeys(
  *     human's authority, unchanged.
  *   - Bearer credential: the held permissions the credential's scopes
  *     authorize, so a narrowly-scoped key can never confer authority beyond
- *     its scopes even when its owner (or a superuser owner) holds more.
+ *     its scopes even when its owner (or a superuser owner) holds more. The
+ *     keys of a plan (`voice.plan.*`, ADR-0006) are the exception: they follow
+ *     what the owner holds. No scope names them, they open nothing in the kit,
+ *     and they count only while the organization's plan has them too. Measured
+ *     by scopes, they kept every credential from giving, or taking away, a role
+ *     that has one, which is every role with the Voice permissions they go with.
  *
  * Neither ever includes `voice.ops.read` or `voice.ops.manage` (ADR-0003).
  *
@@ -346,5 +352,5 @@ export function conferrablePermissions(
   // an operator's grant is changed by a super admin only.
   const held = heldPermissions.filter((key) => !isVoiceOperatorPermission(key));
   if (grantedScopes === null) return held;
-  return held.filter((key) => scopesAuthorize(grantedScopes, key));
+  return held.filter((key) => dependsOnPlan(key) || scopesAuthorize(grantedScopes, key));
 }

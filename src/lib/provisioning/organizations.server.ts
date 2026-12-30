@@ -173,6 +173,17 @@ async function setMembers(
           .doUpdateSet({ status: "active", pre_deactivation_status: null, updated_at: new Date() }),
       )
       .execute();
+    // The application names one role a person. Billing is also given beside it, in
+    // the console, and whoever holds both keeps it. Read before the first change.
+    const billingBeside = await trx
+      .selectFrom("app_user_roles as ur")
+      .innerJoin("app_roles as r", "r.id", "ur.role_id")
+      .select("ur.app_user_id")
+      .where("ur.organization_id", "=", organizationId)
+      .where("r.key", "in", PROVISIONED_ROLE_KEYS)
+      .groupBy("ur.app_user_id")
+      .having(sql<boolean>`bool_or(r.key = 'billing') and bool_or(r.key <> 'billing')`)
+      .execute();
     const roles = await trx
       .selectFrom("app_roles")
       .select(["id", "key"])
@@ -183,10 +194,14 @@ async function setMembers(
       const holders = people
         .filter((p) => roleOf.get(p.better_auth_user_id ?? "") === role.key)
         .map((p) => p.id);
+      const keep =
+        role.key === "billing"
+          ? [...holders, ...billingBeside.map((held) => held.app_user_id)]
+          : holders;
       await trx
         .deleteFrom("app_user_roles")
         .where("role_id", "=", role.id)
-        .$if(holders.length > 0, (q) => q.where("app_user_id", "not in", holders))
+        .$if(keep.length > 0, (q) => q.where("app_user_id", "not in", keep))
         .execute();
       if (holders.length === 0) continue;
       await trx

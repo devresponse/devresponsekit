@@ -84,6 +84,27 @@ describe("conferrablePermissions (P1-1 bearer scope bound)", () => {
     ]);
   });
 
+  it("lets a plan's keys follow what the owner holds, which no scope can name (ADR-0006)", () => {
+    const scopes = ["admin.roles.assign", "voice.calls.read"];
+    const holding = [
+      "admin.roles.assign",
+      "voice.calls.read",
+      "voice.agents.manage",
+      "voice.plan.texts",
+    ];
+    const conferrable = mod.conferrablePermissions(holding, scopes);
+    expect(conferrable).toEqual(["admin.roles.assign", "voice.calls.read", "voice.plan.texts"]);
+    // Not one that the owner lacks, and no other key gets past the scopes with it.
+    expect(
+      mod.unheldPermissionKeys(conferrable, [
+        "voice.calls.read",
+        "voice.plan.texts",
+        "voice.plan.email",
+        "voice.agents.manage",
+      ]),
+    ).toEqual(["voice.plan.email", "voice.agents.manage"]);
+  });
+
   it("returns [] for a bearer credential with no scopes", () => {
     expect(mod.conferrablePermissions(held, [])).toEqual([]);
   });

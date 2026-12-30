@@ -41,7 +41,7 @@ export function AdministratorPermissionsGrid({
 }) {
   const t = useTranslations("administrator.permissions");
   const tErr = useTranslations("administrator.errors");
-  // ADR-0003: a catalog key the kit ships a translation for (the ten `voice.*`
+  // ADR-0003: a catalog key the kit ships a translation for (the eleven `voice.*`
   // keys) shows it; every other row shows its stored English description.
   const tCatalog = useTranslations("administrator.permissions.catalog");
   const dialogs = useDialogs();

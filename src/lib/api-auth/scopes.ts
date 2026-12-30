@@ -38,7 +38,7 @@ export const ACCOUNT_SCOPES: ReadonlyArray<string> = [
 export const API_SCOPE_CATALOG: ReadonlyArray<string> = [
   ...ANY_ADMIN_PERMISSION,
   ...ACCOUNT_SCOPES,
-  // ADR-0003: the ten Voice keys, so an API key or OAuth client can be
+  // ADR-0003: the eleven Voice keys, so an API key or OAuth client can be
   // limited to some of them. They guard nothing in the kit; the token
   // endpoint narrows a Voice token's scope by them.
   ...VOICE_PERMISSION_KEYS,

@@ -879,6 +879,9 @@
             "read": "Ver planos, a conta de cobrança, o uso, as faturas e o histórico de cobrança",
             "manage": "Comprar, alterar ou cancelar um plano, definir o limite de excedente e abrir o portal de cobrança. Comprar números também exige voice.agents.manage; mudanças de cobrança do operador, voice.ops.manage"
           },
+          "enrolments": {
+            "manage": "Só para o servidor de outro produto DevResponse: abrir a conta de uma empresa que esse produto verificou. Só vale numa organização em que a Voice confia"
+          },
           "ops": {
             "read": "Operador, somente na organização DevResponse: ler todas as organizações e os fornecedores, tarefas e a saúde da plataforma; agir como uma organização somente leitura",
             "manage": "Operador, somente na organização DevResponse: gerenciar organizações, fornecedores, simulações e tarefas, e agir como uma organização. Mudanças de cobrança também exigem voice.billing.manage"

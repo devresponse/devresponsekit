@@ -152,6 +152,11 @@ of 2.0.0's list below. Each entry names what to carry over.
 
 ### Added
 
+- **A permission for another product's server.** `voice.enrolments.manage` lets a
+  DevResponse product's own server, such as AlloPages', open a business's account in
+  Voice (the token contract, version 5). No role receives it: give it to the product's
+  OAuth client as a super admin. Migration `0007-voice-enrolments-permission.sql` (one
+  permission) must run before the deploy.
 - **An organization's plan is a role (ADR-0006).** Voice's billing says which tier an
   organization is on with `PUT /api/v1/organizations/{id}/plan`, and the eight new
   `voice.plan.*` permissions count only while that tier has them. Only a client that

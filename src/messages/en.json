@@ -879,6 +879,9 @@
             "read": "See plans, the billing account, usage, invoices and billing history",
             "manage": "Buy, change or cancel a plan, set the overage cap and open the billing portal. Buying numbers also needs voice.agents.manage; operator billing changes also need voice.ops.manage"
           },
+          "enrolments": {
+            "manage": "For another DevResponse product's own server only: open the account of a business that product verified. It counts only in an organization Voice is set up to trust"
+          },
           "ops": {
             "read": "Operator, in the DevResponse organization only: read every organization and the platform's vendors, jobs and health; act as an organization read-only",
             "manage": "Operator, in the DevResponse organization only: manage organizations, vendors, drills and jobs, and act as an organization. Billing changes also need voice.billing.manage"

@@ -1,9 +1,9 @@
 /**
  * DevResponse Voice permission catalog (Voice design 10.9; the kit's copy of
- * the token contract, `docs/contracts/voice/kit-token.json`, version 3).
+ * the token contract, `docs/contracts/voice/kit-token.json`, version 5).
  *
- * Roles grant Voice access and Voice tokens carry it: the kit stores the ten
- * `voice.*` keys as ordinary `app_permissions` rows, so they are assigned
+ * Roles grant Voice access and Voice tokens carry it: the kit stores the
+ * eleven `voice.*` keys as ordinary `app_permissions` rows, so they are assigned
  * through roles like every other key, and the token endpoint copies the ones a
  * person holds into a Voice token's `scope` (ADR-0003 in docs/architecture.md).
  *
@@ -26,9 +26,10 @@ export interface VoicePermissionDescriptor {
 export const VOICE_PERMISSION_DESCRIPTION_MAX_LENGTH = 200;
 
 /**
- * The ten keys in the spec's order, with its English descriptions verbatim.
+ * The eleven keys in the spec's order, with its English descriptions verbatim.
  * `tests/unit/voice-permissions.test.ts` compares this list with the spec copy,
- * and migration `0003-voice-permissions.sql` seeds the same rows.
+ * and migrations `0003-voice-permissions.sql` and
+ * `0007-voice-enrolments-permission.sql` seed the same rows.
  */
 export const VOICE_PERMISSION_CATALOG: ReadonlyArray<VoicePermissionDescriptor> = [
   {
@@ -70,6 +71,11 @@ export const VOICE_PERMISSION_CATALOG: ReadonlyArray<VoicePermissionDescriptor> 
       "Buy, change or cancel a plan, set the overage cap and open the billing portal. Buying numbers also needs voice.agents.manage; operator billing changes also need voice.ops.manage",
   },
   {
+    key: "voice.enrolments.manage",
+    description:
+      "For another DevResponse product's own server only: open the account of a business that product verified. It counts only in an organization Voice is set up to trust",
+  },
+  {
     key: "voice.ops.read",
     description:
       "Operator, in the DevResponse organization only: read every organization and the platform's vendors, jobs and health; act as an organization read-only",
@@ -98,15 +104,24 @@ export const VOICE_OPERATOR_PERMISSIONS: ReadonlyArray<string> = [
   "voice.ops.manage",
 ];
 
-/** The eight keys an organization's own people may hold. */
+/**
+ * For another DevResponse product's own server, such as AlloPages' (the spec's
+ * last rule): it opens a business's account in Voice. No role receives it
+ * automatically; whoever sets the product up gives it to the product's OAuth
+ * client. Voice takes it only from the organizations it is configured to trust,
+ * so a role that holds it elsewhere opens nothing.
+ */
+export const VOICE_PRODUCT_PERMISSIONS: ReadonlyArray<string> = ["voice.enrolments.manage"];
+
+/** The eight keys for an organization's own people, which the kit's roles are made from. */
 export const VOICE_MEMBER_PERMISSION_KEYS: ReadonlyArray<string> = VOICE_PERMISSION_KEYS.filter(
-  (key) => !VOICE_OPERATOR_PERMISSIONS.includes(key),
+  (key) => !VOICE_OPERATOR_PERMISSIONS.includes(key) && !VOICE_PRODUCT_PERMISSIONS.includes(key),
 );
 
 const VOICE_KEY_SET: ReadonlySet<string> = new Set(VOICE_PERMISSION_KEYS);
 const OPERATOR_KEY_SET: ReadonlySet<string> = new Set(VOICE_OPERATOR_PERMISSIONS);
 
-/** True for exactly one of the ten catalog keys (never a wildcard). */
+/** True for exactly one of the eleven catalog keys (never a wildcard). */
 export function isVoicePermission(key: string): boolean {
   return VOICE_KEY_SET.has(key);
 }

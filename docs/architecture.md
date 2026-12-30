@@ -314,9 +314,11 @@ DevResponse Voice is a separate product with its own API and database. It trusts
 
 **Permissions.**
 
-- The ten `voice.*` keys are ordinary `app_permissions` rows (migration `0003`), held through roles and groups like any other key, in the spec's order and with its English descriptions (`src/lib/voice/permissions.ts`).
+- The eleven `voice.*` keys are ordinary `app_permissions` rows (migrations `0003` and `0007`), held through roles and groups like any other key, in the spec's order and with its English descriptions (`src/lib/voice/permissions.ts`).
 - They are **not** in `ADMIN_PERMISSION_CATALOG`. That list gates the administrator console and is the Platform Administrator role's automatic grant, so a key in it would make someone who may only read calls an org admin of the kit, and would hand the operator keys to every Platform Administrator. The keys are added instead to `SUPERUSER_PERMISSIONS` (a super admin holds every key, as ADR-0001 has it), to `API_SCOPE_CATALOG` (so an API key or OAuth client can be limited to some of them), and, the eight member keys only, to the Platform Administrator role's seed.
-- Translations: the catalog stores English only. The kit's own message files carry the ten descriptions in all eight languages (`administrator.permissions.catalog` in `src/messages/*.json`), and the catalog screen shows a translated description where one exists and the stored one otherwise. Each translation stays within the spec's 200 characters and names the same other keys as the English line.
+- Translations: the catalog stores English only. The kit's own message files carry the eleven descriptions in all eight languages (`administrator.permissions.catalog` in `src/messages/*.json`), and the catalog screen shows a translated description where one exists and the stored one otherwise. Each translation stays within the spec's 200 characters and names the same other keys as the English line.
+
+**The product key** (`voice.enrolments.manage`; the spec's last rule). It lets another DevResponse product's own server, such as AlloPages', open a business's account in Voice. No role gets it from a seed, a migration or a provisioned organization: a super admin gives it to the product's OAuth client, whose creator then holds it by being a super admin. Voice takes it only from the organizations it is configured to trust, so a role that holds it elsewhere opens nothing, and it needs none of the operator keys' placement rules.
 
 **The operator keys** (`voice.ops.read`, `voice.ops.manage`; spec rule 6). They open Voice's `/v1/ops`, which reaches every customer, so:
 

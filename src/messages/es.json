@@ -879,6 +879,9 @@
             "read": "Ver planes, la cuenta de facturación, el uso, las facturas y el historial de facturación",
             "manage": "Comprar, cambiar o cancelar un plan, fijar el límite de excedente y abrir el portal de facturación. Comprar números requiere además voice.agents.manage; la facturación del operador, voice.ops.manage"
           },
+          "enrolments": {
+            "manage": "Solo para el servidor de otro producto DevResponse: abrir la cuenta de una empresa que ese producto verificó. Solo cuenta en una organización en la que Voice confía"
+          },
           "ops": {
             "read": "Operador, solo en la organización DevResponse: leer todas las organizaciones y los proveedores, trabajos y estado de la plataforma; actuar como una organización en solo lectura",
             "manage": "Operador, solo en la organización DevResponse: gestionar organizaciones, proveedores, simulacros y trabajos, y actuar como una organización. La facturación requiere además voice.billing.manage"

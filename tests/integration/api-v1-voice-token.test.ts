@@ -430,10 +430,14 @@ describe("the scope (rules 4 and 5)", () => {
 });
 
 describe("the operator keys (rule 6)", () => {
+  const WITHOUT_OPERATOR_KEYS = VOICE_PERMISSION_KEYS.filter(
+    (key) => !key.startsWith("voice.ops."),
+  ).join(" ");
+
   it("are left out for any organization but the operator's", async () => {
     getUserAccessContext.mockResolvedValue(member([...VOICE_PERMISSION_KEYS]));
     const { claims } = await okToken(await POST(sessionGrant()));
-    expect(claims.scope).toBe(VOICE_MEMBER_PERMISSION_KEYS.join(" "));
+    expect(claims.scope).toBe(WITHOUT_OPERATOR_KEYS);
   });
 
   it("are carried for the operator's organization", async () => {
@@ -450,7 +454,7 @@ describe("the operator keys (rule 6)", () => {
       member([...VOICE_PERMISSION_KEYS], { organizationId: OPERATOR_ORG }),
     );
     const { claims } = await okToken(await POST(sessionGrant({ organization_id: OPERATOR_ORG })));
-    expect(claims.scope).toBe(VOICE_MEMBER_PERMISSION_KEYS.join(" "));
+    expect(claims.scope).toBe(WITHOUT_OPERATOR_KEYS);
   });
 });
 

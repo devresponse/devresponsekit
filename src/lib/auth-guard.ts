@@ -1,4 +1,5 @@
 import "server-only";
+import { constantTimeEqual, makeSignature } from "better-auth/crypto";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
@@ -147,6 +148,32 @@ export async function getCurrentSession() {
 }
 
 const COOKIE_VALUE = /^[\x21\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]{1,4096}$/;
+
+/**
+ * The session token inside a kit session cookie's VALUE when this deployment
+ * signed it, else `null`. No database read: it says that the value is one the
+ * kit handed out, not that the session still exists, so the token endpoint can
+ * give each session a rate limit of its own before it looks anything up.
+ * {@link getSessionByCookieValue} decides whether the session is good.
+ *
+ * The value is `<token>.<signature>`, URL-encoded as in the cookie or already
+ * decoded, and the signature is Better Auth's own (`makeSignature`).
+ */
+export async function signedSessionToken(cookieValue: string): Promise<string | null> {
+  if (!COOKIE_VALUE.test(cookieValue)) return null;
+  let value = cookieValue;
+  try {
+    value = decodeURIComponent(cookieValue);
+  } catch {
+    // Not URL-encoded: read as it is, as Better Auth does.
+  }
+  const dot = value.lastIndexOf(".");
+  if (dot < 1) return null;
+  const token = value.slice(0, dot);
+  const { secret } = await auth.$context;
+  const signature = await makeSignature(token, secret);
+  return constantTimeEqual(signature, value.slice(dot + 1)) ? token : null;
+}
 
 /**
  * The session a kit session cookie's VALUE names, for the Voice session grant

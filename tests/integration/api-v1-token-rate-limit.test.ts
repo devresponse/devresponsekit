@@ -14,10 +14,14 @@ import { meteredBody } from "../helpers/request-body";
  * bucket by rotating ids, and attacker-chosen strings became limiter keys.
  *
  * Contract pinned here:
+ *   - every request first takes from a wide per-IP bucket, before its body is read;
  *   - pre-auth buckets are keyed on the trusted client IP + a global floor;
  *   - the IP bucket is checked FIRST and the global floor is charged only for
  *     a request it admitted, so one IP cannot drain the floor (F-18);
- *   - a throttled request is refused before its body is read;
+ *   - a request over the wide bucket is refused before its body is read;
+ *   - a session cookie THIS deployment signed has a bucket of its own and takes
+ *     neither the strict IP bucket nor the floor, so the people behind one
+ *     satellite server don't share one budget; an unsigned one gains nothing;
  *   - a per-credential bucket exists ONLY after the credential verified;
  *   - unknown / random ids never allocate a bucket;
  *   - legitimate bursts still 429 with problem+json + `Retry-After`;
@@ -39,6 +43,7 @@ const env = vi.hoisted(() => ({
   BETTER_AUTH_URL: "https://app.example.com",
   API_JWT_AUDIENCE: "devresponse-api",
   API_JWT_ACCESS_TTL_SECONDS: 900,
+  VOICE_PUBLIC_ORIGIN: "https://voice.example.com",
 }));
 const consumeToken = vi.hoisted(() => vi.fn());
 /**
@@ -56,6 +61,9 @@ const verifyApiKey = vi.fn();
 const isBetterAuthUserBanned = vi.fn();
 const mintAccessToken = vi.fn();
 const getUserAccessContext = vi.fn();
+const signedSessionToken = vi.fn();
+const getSessionByCookieValue = vi.fn();
+const mintVoiceAccessToken = vi.fn();
 
 // `intFromEnv` backs TRUSTED_PROXY_COUNT in client-ip.ts; the default (1) is
 // the topology under test (one trusted proxy → rightmost XFF entry).
@@ -90,6 +98,11 @@ vi.mock("@/lib/api-auth/ban-status.server", () => ({
 }));
 vi.mock("@/lib/api-auth/jwt.server", () => ({
   mintAccessToken: (...a: unknown[]) => mintAccessToken(...a),
+  mintVoiceAccessToken: (...a: unknown[]) => mintVoiceAccessToken(...a),
+}));
+vi.mock("@/lib/auth-guard", () => ({
+  signedSessionToken: (...a: unknown[]) => signedSessionToken(...a),
+  getSessionByCookieValue: (...a: unknown[]) => getSessionByCookieValue(...a),
 }));
 vi.mock("@/db/database", () => ({ db: {} }));
 
@@ -98,6 +111,10 @@ const VICTIM_SECRET = "drkcsec_correct";
 const IP_A = "203.0.113.10";
 const IP_B = "198.51.100.20";
 const IP_A_KEY = `api.token:ip:${IP_A}`;
+/** The wide bucket every request takes from first, and its burst. */
+const IP_A_REQUEST_KEY = `api.token.request:ip:${IP_A}`;
+const REQUEST_CAPACITY = 300;
+const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const GLOBAL_KEY = "api.token:__global__";
 /** The global floor's burst (TOKEN_GLOBAL_LIMIT.capacity in the route). */
 const GLOBAL_CAPACITY = 300;
@@ -123,6 +140,18 @@ function mint(ip: string, clientId = VICTIM_ID, secret = VICTIM_SECRET): Promise
   );
 }
 
+/** The Voice UI's server asking for the person whose session cookie it holds. */
+function sessionGrant(ip: string, cookieValue: string): Promise<Response> {
+  return POST(
+    req(ip, {
+      grant_type: "session",
+      session_token: cookieValue,
+      organization_id: ORG,
+      resource: "https://voice.example.com/v1",
+    }),
+  );
+}
+
 /** Every limiter key the route consumed from, in call order. */
 function consumedKeys(): string[] {
   return consumeToken.mock.calls.map((c) => String(c[0]));
@@ -140,6 +169,9 @@ beforeEach(async () => {
     isBetterAuthUserBanned,
     mintAccessToken,
     getUserAccessContext,
+    signedSessionToken,
+    getSessionByCookieValue,
+    mintVoiceAccessToken,
   ])
     m.mockReset();
   const rl = await import("@/lib/http/rate-limit.server");
@@ -167,6 +199,18 @@ beforeEach(async () => {
     expiresInSeconds: 900,
     scopes: ["account.read"],
   });
+  // `<token>.good` is a cookie this deployment signed; anything else is a guess.
+  signedSessionToken.mockImplementation(async (value: string) =>
+    value.endsWith(".good") ? value.slice(0, -".good".length) : null,
+  );
+  const sessionIds = new Map<string, string>();
+  getSessionByCookieValue.mockImplementation(async (value: string) => {
+    if (!value.endsWith(".good")) return null;
+    const id = sessionIds.get(value) ?? `s-${sessionIds.size + 1}`;
+    sessionIds.set(value, id);
+    return { user: { id: "ba-1" }, session: { id } };
+  });
+  mintVoiceAccessToken.mockResolvedValue({ token: "eyJ.voice", expiresInSeconds: 900, scopes: [] });
   POST = (await import("@/app/api/v1/auth/token/route")).POST;
 });
 afterEach(() => {
@@ -219,10 +263,10 @@ describe("POST /api/v1/auth/token limiter keying (review #11)", () => {
     expect(statuses.slice(10)).toEqual(Array(5).fill(429));
 
     // No limiter key ever contained an attacker-chosen id; the only keys
-    // are the global floor and the trusted-IP bucket.
+    // are the global floor and the two trusted-IP buckets.
     const keys = consumedKeys();
     for (const id of ids) expect(keys.some((k) => k.includes(id))).toBe(false);
-    expect(new Set(keys)).toEqual(new Set(["api.token:__global__", `api.token:ip:${IP_A}`]));
+    expect(new Set(keys)).toEqual(new Set([GLOBAL_KEY, IP_A_KEY, IP_A_REQUEST_KEY]));
   });
 
   it("(c) a legitimate burst beyond the per-IP budget still 429s with problem+json + Retry-After", async () => {
@@ -288,8 +332,8 @@ describe("POST /api/v1/auth/token limiter keying (review #11)", () => {
     // its IP bucket alone.
     for (let i = 0; i < 40; i++) await mint(IP_A, "drkc_other", "x");
     expect(consumedKeys()).toEqual([
-      ...Array.from({ length: 10 }, () => [IP_A_KEY, GLOBAL_KEY]).flat(),
-      ...Array<string>(30).fill(IP_A_KEY),
+      ...Array.from({ length: 10 }, () => [IP_A_REQUEST_KEY, IP_A_KEY, GLOBAL_KEY]).flat(),
+      ...Array.from({ length: 30 }, () => [IP_A_REQUEST_KEY, IP_A_KEY]).flat(),
     ]);
 
     // So the floor has 300 - 10 tokens left, not 300 - 40: that many
@@ -308,16 +352,65 @@ describe("POST /api/v1/auth/token limiter keying (review #11)", () => {
     const last = await mint(freshIp(remaining), "drkc_other", "x");
     expect(last.status).toBe(429);
     expect(last.headers.get("Retry-After")).toBe("1"); // the floor's own wait (5/s)
-    expect(consumedKeys()).toEqual([`api.token:ip:${freshIp(remaining)}`, GLOBAL_KEY]);
+    expect(consumedKeys()).toEqual([
+      `api.token.request:ip:${freshIp(remaining)}`,
+      `api.token:ip:${freshIp(remaining)}`,
+      GLOBAL_KEY,
+    ]);
     expect(verifyClientCredentials).toHaveBeenCalledTimes(10 + remaining);
   });
 
-  it("(e) a throttled request is refused before its body is read", async () => {
-    for (let i = 0; i < 10; i++) expect((await mint(IP_A, "drkc_other", "x")).status).toBe(401);
-    // The limiter keys on nothing from the body (review #11), so it runs
-    // first: a request over its IP budget is refused unread.
+  it("(e) a request over the wide per-IP bucket is refused before its body is read", async () => {
+    for (let i = 0; i < REQUEST_CAPACITY; i++) await mint(IP_A, "drkc_other", "x");
+    // The strict bucket still let only its 10 through to a credential check.
+    expect(verifyClientCredentials).toHaveBeenCalledTimes(10);
     const body = meteredBody(1024, 4);
     expect((await POST(req(IP_A, body.stream))).status).toBe(429);
     expect(body.pulled).toBe(0);
+  });
+});
+
+/**
+ * The Voice UI's server asks for every person who opens a page, so all of them
+ * arrive from its one address. Ten page loads in a row used to leave the next
+ * person, whoever they were, with an empty page.
+ */
+describe("the session grant's budget", () => {
+  it("gives each signed session its own, whatever server they arrive from", async () => {
+    for (let i = 0; i < 40; i++)
+      expect((await sessionGrant(IP_A, `tok${i}.good`)).status).toBe(200);
+
+    // None of them touched what the other grants live on: a client behind the
+    // same address still has its whole burst, and so has the deployment.
+    expect(consumedKeys()).not.toContain(IP_A_KEY);
+    expect(consumedKeys()).not.toContain(GLOBAL_KEY);
+    for (let i = 0; i < 10; i++) expect((await mint(IP_A)).status).toBe(200);
+  });
+
+  it("still limits one session, on every network together, and nobody else's", async () => {
+    for (let i = 0; i < 10; i++) {
+      expect((await sessionGrant(freshIp(i), "tok.good")).status).toBe(200);
+    }
+    const res = await sessionGrant(IP_B, "tok.good");
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toBe("2");
+    // Refused before the session is looked up.
+    expect(getSessionByCookieValue).toHaveBeenCalledTimes(10);
+    expect((await sessionGrant(IP_B, "other.good")).status).toBe(200);
+  });
+
+  it("gives an unsigned value nothing: guesses share the strict per-IP bucket", async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 15; i++) {
+      statuses.push((await sessionGrant(IP_A, `guess${i}.bad`)).status);
+    }
+    expect(statuses).toEqual([...Array(10).fill(400), ...Array(5).fill(429)]);
+    expect(new Set(consumedKeys())).toEqual(new Set([GLOBAL_KEY, IP_A_KEY, IP_A_REQUEST_KEY]));
+  });
+
+  it("never writes the session token into a limiter key", async () => {
+    await sessionGrant(IP_A, "secret-session-token.good");
+    expect(consumedKeys().filter((k) => k.startsWith("api.token.session:"))).toHaveLength(1);
+    expect(consumedKeys().some((k) => k.includes("secret-session-token"))).toBe(false);
   });
 });

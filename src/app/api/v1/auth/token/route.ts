@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { auditEvent } from "@/lib/audit.server";
 import { decideSecureAccess, getUserAccessContext } from "@/lib/auth-status";
@@ -8,6 +9,7 @@ import {
   rateLimitedProblemResponse,
   type RateLimitResult,
 } from "@/lib/http/rate-limit.server";
+import { consumeSharedToken } from "@/lib/http/rate-limit-shared.server";
 import { consumeSourceThenGlobal } from "@/lib/http/rate-limit-tiered.server";
 import { readBoundedText } from "@/lib/bounded-body";
 import { clientIpKey } from "@/lib/client-ip";
@@ -64,15 +66,28 @@ export const dynamic = "force-dynamic";
  * audience: `<origin>/api/v1` (the default when omitted) or
  * `<origin>/api/mcp`; anything else is `invalid_target`. The endpoint is
  * itself unauthenticated (the credential IS the auth) and rate-limited per
- * trusted client IP, per VERIFIED credential, and deployment-wide. Sets
- * `Cache-Control: no-store`.
+ * trusted client IP, per VERIFIED credential, and deployment-wide. A session
+ * cookie this deployment signed has a budget of its own instead of the strict
+ * per-IP one: the Voice UI's server asks for everyone who uses it, from one
+ * address. Sets `Cache-Control: no-store`.
  */
+// The first bucket, taken before the body is read: it bounds how many bodies
+// one address can make this route read (at most MAX_BODY_BYTES each), at the
+// rate `/api/mcp` gives for the same reason. The stricter buckets below decide
+// what may reach a credential check.
+const TOKEN_REQUEST_LIMIT = { capacity: 300, refillPerSec: 5 };
 // Pre-auth bucket, keyed on the trusted client IP (P2-4). Never keyed on a
 // client-supplied value: `client_id` is public and unauthenticated, so a
 // client_id-keyed pre-auth bucket let anyone who knew a victim's id drain it
 // from any network, let an attacker escape per-IP throttling by rotating
 // ids, and turned attacker-chosen strings into limiter keys (review #11).
 const TOKEN_IP_LIMIT = { capacity: 10, refillPerSec: 0.5 };
+// The session grant's bucket, in place of the two pre-auth ones and only for a
+// cookie value whose signature is this deployment's: nobody can make one up, so
+// it isn't a client-chosen key (review #11). A satellite's server sends every
+// person's request from one address, and in the per-IP bucket ten page loads
+// left everyone else without a token.
+const TOKEN_SESSION_LIMIT = { capacity: 10, refillPerSec: 0.5 };
 // Post-auth bucket, keyed on the credential ONLY AFTER it verified. Gives a
 // fair per-credential share behind a shared egress IP without letting an
 // unverified request allocate a bucket for an id it does not hold. Stays
@@ -133,6 +148,34 @@ async function parseBody(request: NextRequest): Promise<Record<string, string> |
   return Object.fromEntries(params.entries());
 }
 
+/**
+ * The strict pre-auth check. A session grant whose cookie value this deployment
+ * signed takes from that session's own bucket, keyed on a digest so the token
+ * itself is never stored. Everything else, a session value with a wrong
+ * signature included, takes from the per-IP bucket and then the global floor, in
+ * that order (F-18): nothing unverified in the body reaches a limiter key
+ * (review #11).
+ */
+async function consumePreAuthToken(
+  request: NextRequest,
+  body: Record<string, string>,
+): Promise<RateLimitResult> {
+  if (body.grant_type === "session" && body.session_token) {
+    // Loaded here, not at the top: it brings the Better Auth instance, which
+    // the credential grants never need.
+    const { signedSessionToken } = await import("@/lib/auth-guard");
+    const token = await signedSessionToken(body.session_token);
+    if (token !== null) {
+      const digest = createHash("sha256").update(token).digest("base64url");
+      return consumeSharedToken(rateLimitKey("api.token.session", digest), TOKEN_SESSION_LIMIT);
+    }
+  }
+  return consumeSourceThenGlobal("api.token", clientIpKey(request.headers), {
+    source: TOKEN_IP_LIMIT,
+    global: TOKEN_GLOBAL_LIMIT,
+  });
+}
+
 export const POST = withV1Route(async function POST(request: NextRequest) {
   const env = getServerEnv();
   if (!env.API_JWT_ENABLED) {
@@ -142,20 +185,13 @@ export const POST = withV1Route(async function POST(request: NextRequest) {
     });
   }
 
-  // Rate-limit before reading the body and before any crypto / DB work. Two
-  // pre-auth layers, in this order: a per-IP bucket keyed on the trusted
-  // proxy hop (P2-4), then a global floor that a spoofed XFF cannot escape,
-  // charged only for a request the IP bucket admitted (F-18). Nothing the
-  // client sends in the body reaches a limiter key before the credential
-  // verifies (review #11), so the limiter needs no body, and a throttled
-  // request is refused without its body being read. Both are shared across
-  // instances (review #98): one DB round trip each, before the credential
-  // lookup that would cost one anyway.
-  const preAuthCheck = await consumeSourceThenGlobal("api.token", clientIpKey(request.headers), {
-    source: TOKEN_IP_LIMIT,
-    global: TOKEN_GLOBAL_LIMIT,
-  });
-  if (!preAuthCheck.ok) return rateLimitedResponse(request, preAuthCheck);
+  // Two steps, both shared across instances (review #98). First a wide bucket
+  // keyed on the trusted proxy hop (P2-4), before the body is read.
+  const requestCheck = await consumeSharedToken(
+    rateLimitKey("api.token.request", clientIpKey(request.headers)),
+    TOKEN_REQUEST_LIMIT,
+  );
+  if (!requestCheck.ok) return rateLimitedResponse(request, requestCheck);
 
   const body = await parseBody(request);
   if (!body) {
@@ -164,6 +200,11 @@ export const POST = withV1Route(async function POST(request: NextRequest) {
       headers: NO_STORE,
     });
   }
+
+  // Then, before any credential is looked up, the strict ones.
+  const preAuthCheck = await consumePreAuthToken(request, body);
+  if (!preAuthCheck.ok) return rateLimitedResponse(request, preAuthCheck);
+
   const grantType = body.grant_type;
 
   let principalBetterAuthUserId: string;

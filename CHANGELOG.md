@@ -431,6 +431,14 @@ of 2.0.0's list below. Each entry names what to carry over.
 
 ### Fixed
 
+- One busy moment in the Voice UI used up the token endpoint's limit for all its
+  users. A satellite's server sends everyone's session grant from its one
+  address, and the per-IP bucket gives an address 10 tokens at once and then one
+  every 2 seconds; past that, pages stayed empty for some seconds. A session
+  cookie the kit signed now has a bucket of its own, and leaves the per-IP bucket
+  and the deployment-wide floor to the other grants, whose limits are unchanged.
+  Before the body is read, a wider per-IP bucket (300, then 5 a second) applies
+  to every token request.
 - A person who signed up on the way to an application ended on the kit's
   dashboard: the sign-up form, the emailed link and the "email verified" page
   dropped the destination. They now carry it, with the organization scope, to

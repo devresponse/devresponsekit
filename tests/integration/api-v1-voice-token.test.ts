@@ -56,6 +56,7 @@ vi.mock("@/lib/auth-status", async () => {
   };
 });
 vi.mock("@/lib/auth-guard", () => ({
+  signedSessionToken: async () => "tok",
   getSessionByCookieValue: (...a: unknown[]) => getSessionByCookieValue(...a),
 }));
 vi.mock("@/lib/voice/connected-app.server", () => ({

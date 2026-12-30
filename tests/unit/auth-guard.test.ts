@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as AuthGuardModule from "@/lib/auth-guard";
 import type * as AuthStatusModule from "@/lib/auth-status";
@@ -34,6 +35,7 @@ vi.mock("@/lib/auth", () => ({
     api: { getSession: (...args: unknown[]) => getSessionMock(...args) },
     $context: Promise.resolve({
       authCookies: { sessionToken: { name: "__Secure-ba.session_token" } },
+      secret: "a-secret-of-this-deployment-32-chars",
     }),
   },
 }));
@@ -241,6 +243,28 @@ describe("getSessionByCookieValue", () => {
     await mod.getSessionByCookieValue("one", request);
     await mod.getSessionByCookieValue("one", request);
     expect(getSessionMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("signedSessionToken", () => {
+  /** A signed cookie's value as Better Auth writes it: HMAC-SHA256 in base64, URL-encoded. */
+  const cookieValue = (token: string, secret = "a-secret-of-this-deployment-32-chars") =>
+    encodeURIComponent(`${token}.${createHmac("sha256", secret).update(token).digest("base64")}`);
+
+  it("reads the token of a cookie this deployment signed, encoded or not, without a lookup", async () => {
+    const value = cookieValue("tok.with.dots");
+    expect(await mod.signedSessionToken(value)).toBe("tok.with.dots");
+    expect(await mod.signedSessionToken(decodeURIComponent(value))).toBe("tok.with.dots");
+    expect(getSessionMock).not.toHaveBeenCalled();
+  });
+
+  it("is null for another secret's signature, a changed token and a value that isn't signed", async () => {
+    const value = cookieValue("tok");
+    expect(await mod.signedSessionToken(cookieValue("tok", "another-secret"))).toBeNull();
+    expect(await mod.signedSessionToken(value.replace("tok", "tik"))).toBeNull();
+    for (const bad of ["", "tok", ".sig", "tok.", "tok.sig", "%E0%A4%A.sig", "a; b=1.sig"]) {
+      expect(await mod.signedSessionToken(bad), bad).toBeNull();
+    }
   });
 });
 

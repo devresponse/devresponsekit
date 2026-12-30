@@ -21,6 +21,7 @@ import {
   V1_USERS_LIST,
   type V1ListContract,
 } from "@/lib/api-auth/v1-list-contract";
+import { PROVISIONED_ROLE_KEYS } from "@/lib/provisioning/roles";
 import { APP_USER_STATUS_VALUES, CREDENTIAL_STATUS_VALUES } from "@/lib/status-values";
 import { USER_NAME_MAX_LENGTH } from "@/lib/user-name";
 
@@ -89,7 +90,7 @@ export function buildOpenApiDocument(baseUrl: string): Record<string, unknown> {
       {
         name: "Provisioning",
         description:
-          "Organizations that an application makes and keeps for its customers, only for the client holding exactly `platform.organizations.provision` (ADR-0005).",
+          "Organizations that an application makes and keeps for its customers, only for the client holding exactly `platform.organizations.provision` (ADR-0005), and the plan each organization is on, only for Voice's billing, whose client holds exactly `platform.plans.write` (ADR-0006).",
       },
       { name: "API keys", description: "API-key governance (admin)." },
       { name: "OAuth clients", description: "OAuth2 client-credentials governance (admin)." },
@@ -366,7 +367,12 @@ export function buildOpenApiDocument(baseUrl: string): Record<string, unknown> {
                 additionalProperties: false,
                 properties: {
                   userId: { type: "string", description: "The `sub` of the person's tokens." },
-                  role: { type: "string", enum: ["admin", "member"] },
+                  role: {
+                    type: "string",
+                    enum: [...PROVISIONED_ROLE_KEYS],
+                    description:
+                      "`owner`, `manager`, `staff` and `billing` are the roles of a new organization; `admin` and `member` are the two from before.",
+                  },
                 },
                 required: ["userId", "role"],
               },
@@ -385,6 +391,56 @@ export function buildOpenApiDocument(baseUrl: string): Record<string, unknown> {
             },
           },
           required: ["result", "unknownMembers"],
+        },
+        OrganizationPlan: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            version: {
+              type: "integer",
+              minimum: 1,
+              description: "Grows with every change. One that is not newer changes nothing.",
+            },
+            plan: {
+              type: "object",
+              additionalProperties: false,
+              properties: {
+                key: { type: "string", maxLength: 60, pattern: "^[a-z][a-z0-9-]*$" },
+                version: { type: "integer", minimum: 1, description: "Of the tier's terms." },
+                name: { type: "string", minLength: 1, maxLength: 100 },
+                features: {
+                  type: "array",
+                  maxItems: 100,
+                  items: { type: "string", pattern: "^[a-z][a-z0-9_]{0,59}$" },
+                  description:
+                    "What the tier unlocks: `texts` is the permission `voice.plan.texts`.",
+                },
+              },
+              required: ["key", "version", "name", "features"],
+            },
+            endsAt: {
+              type: ["string", "null"],
+              format: "date-time",
+              description: "When the plan stops counting by itself, or null when it runs on.",
+            },
+          },
+          required: ["version", "plan", "endsAt"],
+        },
+        OrganizationPlanResult: {
+          type: "object",
+          properties: {
+            result: { type: "string", enum: ["applied", "unchanged"] },
+            version: {
+              type: "integer",
+              description: "The version the kit holds now: the one sent, or a newer one.",
+            },
+            unknownFeatures: {
+              type: "array",
+              items: { type: "string" },
+              description: "Features the kit has no permission for. They were left out.",
+            },
+          },
+          required: ["result", "version", "unknownFeatures"],
         },
         VoiceUserEnvelope: {
           type: "object",
@@ -799,6 +855,26 @@ export function buildOpenApiDocument(baseUrl: string): Record<string, unknown> {
             "401": errRef("Unauthorized"),
             "403": errRef("Forbidden"),
             "409": errRef("Conflict"),
+            "429": errRef("RateLimited"),
+          },
+        },
+      },
+      "/organizations/{id}/plan": {
+        put: {
+          operationId: "setOrganizationPlan",
+          tags: ["Provisioning"],
+          summary: "Say which plan an organization is on",
+          description:
+            "Only Voice's billing, whose client holds exactly `platform.plans.write`, calls this. The plan becomes a role that the organization holds, and a person's `voice.plan.*` permissions count only while it holds them too. Safe to repeat.",
+          parameters: [pathId()],
+          security: [{ bearerAuth: ["platform.plans.write"] }],
+          requestBody: { required: true, ...json(ref("OrganizationPlan")) },
+          responses: {
+            "200": { description: "Applied or unchanged", ...json(ref("OrganizationPlanResult")) },
+            "400": errRef("BadRequest"),
+            "401": errRef("Unauthorized"),
+            "403": errRef("Forbidden"),
+            "404": errRef("NotFound"),
             "429": errRef("RateLimited"),
           },
         },

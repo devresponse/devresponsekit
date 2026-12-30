@@ -811,7 +811,8 @@
       },
       "duplicateConfirm": "Create a copy of this role?",
       "duplicateError": "Could not duplicate the role.",
-      "deleteError": "Could not delete the role."
+      "deleteError": "Could not delete the role.",
+      "planRoleNote": "This role is a plan that organizations hold. Billing keeps it, so nothing here can be changed."
     },
     "permissions": {
       "title": "Permissions",
@@ -881,6 +882,16 @@
           "ops": {
             "read": "Operator, in the DevResponse organization only: read every organization and the platform's vendors, jobs and health; act as an organization read-only",
             "manage": "Operator, in the DevResponse organization only: manage organizations, vendors, drills and jobs, and act as an organization. Billing changes also need voice.billing.manage"
+          },
+          "plan": {
+            "texts": "Send and answer text messages, when the organization's plan includes them",
+            "email": "Send and answer email, when the organization's plan includes it",
+            "contacts": "Keep contacts, when the organization's plan includes them",
+            "webhooks": "Set up webhooks, when the organization's plan includes them",
+            "outbound": "Place outbound calls, when the organization's plan includes them",
+            "campaigns": "Run calling campaigns, when the organization's plan includes them",
+            "own_keys": "Use the organization's own vendor keys, when its plan includes them",
+            "one_time_codes": "Send one-time codes for other systems, when the organization's plan includes them"
           }
         }
       }
@@ -1408,6 +1419,7 @@
     "permission_in_use": "This permission is in use.",
     "rate_limited": "Too many requests. Please slow down.",
     "role_in_use": "This role is in use.",
+    "plan_role_read_only": "This role belongs to a plan. Billing keeps it, so it can't be changed here.",
     "role_not_found": "Role not found.",
     "role_organization_mismatch": "This role belongs to a different organization.",
     "slug_taken": "This slug is already in use.",

@@ -33,6 +33,7 @@ import { createInvitation, sendInvitationEmail } from "@/lib/invitations.server"
 import { createInvitationSchema } from "@/lib/validation/invitations";
 import { ACTIVE_ORGANIZATION_STATUS } from "@/lib/validation/organizations";
 import { withAdminRoute } from "@/lib/http/route-handler.server";
+import { roleHeldPermissions } from "@/lib/auth-status";
 
 export const dynamic = "force-dynamic";
 
@@ -218,7 +219,10 @@ export const POST = withAdminRoute(async function POST(
     // audited under this org, naming the address and the role (F-58).
     if (!(isSuperadmin(guard.access) && guard.grantedScopes === null)) {
       const conferred = await permissionKeysForRoles([role.id]);
-      const conferrable = conferrablePermissions(guard.access.permissions, guard.grantedScopes);
+      const conferrable = conferrablePermissions(
+        roleHeldPermissions(guard.access),
+        guard.grantedScopes,
+      );
       const unheld = unheldPermissionKeys(conferrable, conferred);
       if (unheld.length > 0) {
         return refuseUnconferrable(guard, request, {

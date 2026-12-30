@@ -29,8 +29,10 @@ import {
 } from "@/lib/admin/refusals.server";
 import { operatorKeyRoleProblem } from "@/lib/voice/operator-keys.server";
 import { isUuid } from "@/lib/admin/user-target.server";
+import { isPlanRole } from "@/lib/plans/plan-role";
 import { withAdminRoute } from "@/lib/http/route-handler.server";
 import { dualListPatchSchema } from "@/lib/validation/dual-list";
+import { roleHeldPermissions } from "@/lib/auth-status";
 
 export const dynamic = "force-dynamic";
 
@@ -211,6 +213,8 @@ export const POST = withAdminRoute(async function POST(request: NextRequest, ctx
   if (!canAccessOrg(guard.access, role.organization_id)) {
     return adminErrorResponse("not_found", 404, request);
   }
+  // ADR-0006: a plan role is billing's.
+  if (isPlanRole(role)) return adminErrorResponse("plan_role_read_only", 409, request);
   // Privilege-escalation guard (AUTHZ-3): a non-SUPERADMIN may attach only
   // permission keys they themselves currently hold. Otherwise an org admin
   // could grant a role authority they lack — including the `superuser` marker
@@ -219,7 +223,10 @@ export const POST = withAdminRoute(async function POST(request: NextRequest, ctx
   // scopes, not just its owner's permissions, and never takes the SUPERADMIN
   // fast-path (P1-1). A refusal is audited (F-58, `refuseUnheldKeys`).
   if (!(isSuperadmin(guard.access) && guard.grantedScopes === null)) {
-    const conferrable = conferrablePermissions(guard.access.permissions, guard.grantedScopes);
+    const conferrable = conferrablePermissions(
+      roleHeldPermissions(guard.access),
+      guard.grantedScopes,
+    );
     const unheld = unheldPermissionKeys(conferrable, parsed.data.ids);
     if (unheld.length > 0) {
       return refuseUnheldKeys(guard, request, role, "role_permissions_add", unheld);
@@ -330,6 +337,8 @@ export const DELETE = withAdminRoute(async function DELETE(
   if (!canAccessOrg(guard.access, role.organization_id)) {
     return adminErrorResponse("not_found", 404, request);
   }
+  // ADR-0006: a plan role is billing's.
+  if (isPlanRole(role)) return adminErrorResponse("plan_role_read_only", 409, request);
   // REVOKE-1 (symmetry): the same AUTHZ-3 subset test POST applies, against the
   // REMOVED set. Without it the guard was one-directional — an org admin could
   // not ATTACH `superuser` (or anything else they lack) to a role, but could
@@ -348,7 +357,10 @@ export const DELETE = withAdminRoute(async function DELETE(
   // fail-closed. A client replaying a permission key retired from the catalog
   // must drop it from the request. A refusal is audited like POST's (F-58).
   if (!(isSuperadmin(guard.access) && guard.grantedScopes === null)) {
-    const conferrable = conferrablePermissions(guard.access.permissions, guard.grantedScopes);
+    const conferrable = conferrablePermissions(
+      roleHeldPermissions(guard.access),
+      guard.grantedScopes,
+    );
     const unheld = unheldPermissionKeys(conferrable, parsed.data.ids);
     if (unheld.length > 0) {
       return refuseUnheldKeys(guard, request, role, "role_permissions_remove", unheld);
@@ -496,12 +508,17 @@ export const PATCH = withAdminRoute(async function PATCH(request: NextRequest, c
   if (!canAccessOrg(guard.access, role.organization_id)) {
     return adminErrorResponse("not_found", 404, request);
   }
+  // ADR-0006: a plan role is billing's.
+  if (isPlanRole(role)) return adminErrorResponse("plan_role_read_only", 409, request);
   // AUTHZ-3 (add) and REVOKE-1 (remove), on the raw requested keys as POST
   // and DELETE measure them, so an unknown key is refused here too. A bearer
   // credential is bounded by its scopes and never takes the SUPERADMIN
   // fast-path (P1-1). A refusal is audited (F-58) and writes nothing.
   if (!(isSuperadmin(guard.access) && guard.grantedScopes === null)) {
-    const conferrable = conferrablePermissions(guard.access.permissions, guard.grantedScopes);
+    const conferrable = conferrablePermissions(
+      roleHeldPermissions(guard.access),
+      guard.grantedScopes,
+    );
     const unheldAdded = unheldPermissionKeys(conferrable, add);
     if (unheldAdded.length > 0) {
       return refuseUnheldKeys(guard, request, role, "role_permissions_add", unheldAdded);

@@ -6,6 +6,7 @@ import { problemResponse, v1JsonResponse } from "@/lib/http/problem";
 import { withV1Route } from "@/lib/http/route-handler.server";
 import { requireOrganizationProvisioning } from "@/lib/provisioning/guard.server";
 import { provisionOrganization } from "@/lib/provisioning/organizations.server";
+import { PROVISIONED_ROLE_KEYS } from "@/lib/provisioning/roles";
 import { isUuid } from "@/lib/uuid";
 import { readVoiceOrganization } from "@/lib/voice/organization-lookup.server";
 import { auditPlatformLookup, requirePlatformLookup } from "@/lib/voice/platform-lookup.server";
@@ -56,7 +57,7 @@ const provisionSchema = z
     members: z
       .array(
         z
-          .object({ userId: z.string().min(1).max(100), role: z.enum(["admin", "member"]) })
+          .object({ userId: z.string().min(1).max(100), role: z.enum(PROVISIONED_ROLE_KEYS) })
           .strict(),
       )
       .max(1000)

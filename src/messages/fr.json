@@ -811,7 +811,8 @@
       },
       "duplicateConfirm": "Créer une copie de ce rôle ?",
       "duplicateError": "Impossible de dupliquer le rôle.",
-      "deleteError": "Impossible de supprimer le rôle."
+      "deleteError": "Impossible de supprimer le rôle.",
+      "planRoleNote": "Ce rôle est un forfait que des organisations détiennent. La facturation le gère : rien ne peut être modifié ici."
     },
     "permissions": {
       "title": "Permissions",
@@ -881,6 +882,16 @@
           "ops": {
             "read": "Opérateur, dans l'organisation DevResponse uniquement : lire toutes les organisations ainsi que les fournisseurs, tâches et l'état de la plateforme ; agir pour une organisation en lecture seule",
             "manage": "Opérateur, dans l'organisation DevResponse uniquement : gérer les organisations, fournisseurs, exercices et tâches, et agir pour une organisation. La facturation exige aussi voice.billing.manage"
+          },
+          "plan": {
+            "texts": "Envoyer des SMS et y répondre, si le forfait de l'organisation les inclut",
+            "email": "Envoyer des e-mails et y répondre, si le forfait de l'organisation les inclut",
+            "contacts": "Gérer des contacts, si le forfait de l'organisation les inclut",
+            "webhooks": "Configurer des webhooks, si le forfait de l'organisation les inclut",
+            "outbound": "Passer des appels sortants, si le forfait de l'organisation les inclut",
+            "campaigns": "Lancer des campagnes d'appels, si le forfait de l'organisation les inclut",
+            "own_keys": "Utiliser les clés de fournisseur propres à l'organisation, si son forfait les inclut",
+            "one_time_codes": "Envoyer des codes à usage unique pour d'autres systèmes, si le forfait de l'organisation les inclut"
           }
         }
       }
@@ -1408,6 +1419,7 @@
     "permission_in_use": "Cette permission est utilisée.",
     "rate_limited": "Trop de requêtes. Ralentissez s’il vous plaît.",
     "role_in_use": "Ce rôle est utilisé.",
+    "plan_role_read_only": "Ce rôle appartient à un forfait. La facturation le gère : il ne peut pas être modifié ici.",
     "role_not_found": "Rôle introuvable.",
     "role_organization_mismatch": "Ce rôle appartient à une autre organisation.",
     "slug_taken": "Ce slug est déjà utilisé.",

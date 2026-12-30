@@ -148,6 +148,33 @@ beforeEach(async () => {
 });
 afterEach(() => vi.resetModules());
 
+describe("a plan role is billing's (ADR-0006)", () => {
+  const refused = async (res: Response) => {
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe("plan_role_read_only");
+    expect(auditMock).not.toHaveBeenCalled();
+  };
+  beforeEach(() => {
+    accessGetter.mockResolvedValue(
+      superadmin(["admin.roles.create", "admin.roles.update", "admin.roles.delete"]),
+    );
+    state.role = { id: ROLE, organization_id: null, key: "plan.pro.v1" };
+  });
+
+  it("is not made, renamed or deleted here, also by a super admin", async () => {
+    const body = { key: "plan.gold.v1", name: "Gold", organizationId: null };
+    await refused(await POST(req("", { method: "POST", body })));
+    await refused(await PATCH(req("", { method: "PATCH", body: { name: "Gold" } }), idCtx));
+    await refused(await DELETE(req("", { method: "DELETE" }), idCtx));
+  });
+
+  it("is another thing than an organization's own role with such a key", async () => {
+    state.role = { id: ROLE, organization_id: ORG_A, key: "plan.pro.v1" };
+    const res = await PATCH(req("", { method: "PATCH", body: { name: "Gold" } }), idCtx);
+    expect(res.status).toBe(200);
+  });
+});
+
 describe("POST /roles — create scoping", () => {
   const mk = (organizationId: string | null) => ({ key: "x.y", name: "X", organizationId });
 

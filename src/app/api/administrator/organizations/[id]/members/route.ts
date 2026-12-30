@@ -45,6 +45,7 @@ import {
 import { refuseOutrankingTarget } from "@/lib/admin/user-target.server";
 import { withAdminRoute } from "@/lib/http/route-handler.server";
 import { MEMBERSHIP_STATUS_VALUES } from "@/lib/status-values";
+import { roleHeldPermissions } from "@/lib/auth-status";
 
 export const dynamic = "force-dynamic";
 
@@ -604,7 +605,10 @@ export const DELETE = withAdminRoute(async function DELETE(
             trx,
           )),
         ];
-        const conferrable = conferrablePermissions(guard.access.permissions, guard.grantedScopes);
+        const conferrable = conferrablePermissions(
+          roleHeldPermissions(guard.access),
+          guard.grantedScopes,
+        );
         const unheld = unheldOnMembershipRemoval(
           unheldPermissionKeys(conferrable, conferred),
           guard.access,

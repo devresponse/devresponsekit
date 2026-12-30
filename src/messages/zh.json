@@ -811,7 +811,8 @@
       },
       "duplicateConfirm": "创建此角色的副本？",
       "duplicateError": "无法复制该角色。",
-      "deleteError": "无法删除该角色。"
+      "deleteError": "无法删除该角色。",
+      "planRoleNote": "此角色是组织所持有的套餐，由计费系统管理，此处无法更改任何内容。"
     },
     "permissions": {
       "title": "权限",
@@ -881,6 +882,16 @@
           "ops": {
             "read": "运营方，仅限 DevResponse 组织：查看所有组织以及平台的供应商、任务和健康状况；以只读方式代表组织操作",
             "manage": "运营方，仅限 DevResponse 组织：管理组织、供应商、演练和任务，并代表组织操作。账单更改还需要 voice.billing.manage"
+          },
+          "plan": {
+            "texts": "收发短信（组织的套餐包含此功能时）",
+            "email": "收发电子邮件（组织的套餐包含此功能时）",
+            "contacts": "管理联系人（组织的套餐包含此功能时）",
+            "webhooks": "设置 Webhook（组织的套餐包含此功能时）",
+            "outbound": "拨打外呼电话（组织的套餐包含此功能时）",
+            "campaigns": "开展外呼活动（组织的套餐包含此功能时）",
+            "own_keys": "使用组织自己的供应商密钥（组织的套餐包含此功能时）",
+            "one_time_codes": "为其他系统发送一次性验证码（组织的套餐包含此功能时）"
           }
         }
       }
@@ -1408,6 +1419,7 @@
     "permission_in_use": "此权限正在使用中。",
     "rate_limited": "请求过多。请放慢速度。",
     "role_in_use": "此角色正在使用中。",
+    "plan_role_read_only": "此角色属于某个套餐，由计费系统管理，无法在此更改。",
     "role_not_found": "未找到角色。",
     "role_organization_mismatch": "此角色属于另一个组织。",
     "slug_taken": "此标识已被使用。",

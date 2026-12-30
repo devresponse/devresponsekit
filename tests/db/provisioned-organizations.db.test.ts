@@ -3,10 +3,10 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { sql } from "kysely";
 import { db, pgPool } from "@/db/database";
 import {
-  PROVISIONED_ROLES,
   provisionOrganization,
   type OrganizationState,
 } from "@/lib/provisioning/organizations.server";
+import { PROVISIONED_ROLES } from "@/lib/provisioning/roles";
 import { ORGANIZATION_PROVISION_SCOPE } from "@/lib/provisioning/scope";
 import { activePlatformClientExists } from "@/lib/voice/platform-client.server";
 
@@ -96,19 +96,19 @@ afterAll(async () => {
 });
 
 describe("provisionOrganization", () => {
-  it("makes the organization under the given ID, with its two roles and its administrator", async () => {
+  it("makes the organization under the given ID, with its four roles and its owner", async () => {
     const id = randomUUID();
     const owner = await person("owner");
     const result = await provisionOrganization(
       id,
-      state({ members: [{ userId: owner, role: "admin" }] }),
+      state({ members: [{ userId: owner, role: "owner" }] }),
     );
     expect(result).toEqual({ outcome: "created", unknownMembers: [] });
     expect(await organization(id)).toEqual({
       name: `${PREFIX}Corner Bakery`,
       status: "active",
     });
-    expect(await people(id)).toEqual({ owner: "active admin" });
+    expect(await people(id)).toEqual({ owner: "active owner" });
 
     const permissions = await db
       .selectFrom("app_roles as r")
@@ -122,7 +122,13 @@ describe("provisionOrganization", () => {
     const catalog = (await db.selectFrom("app_permissions").select("key").execute()).map(
       (p) => p.key,
     );
-    for (const role of ["admin", "member"] as const) {
+    expect([...new Set(permissions.map((p) => p.role))].sort()).toEqual([
+      "billing",
+      "manager",
+      "owner",
+      "staff",
+    ]);
+    for (const role of ["owner", "manager", "staff", "billing"] as const) {
       expect(
         permissions
           .filter((p) => p.role === role)
@@ -177,6 +183,41 @@ describe("provisionOrganization", () => {
       buyer: "blocked",
       helper: "blocked",
     });
+  });
+
+  it("makes a role that an organization doesn't have yet, and leaves one that somebody changed", async () => {
+    const id = randomUUID();
+    const owner = await person("owner");
+    await provisionOrganization(id, state({ members: [{ userId: owner, role: "member" }] }));
+    // As an organization made before the four roles was: the two older ones only.
+    await sql`delete from app_role_permissions where role_id in
+      (select id from app_roles where organization_id = ${id} and key in ('owner', 'manager', 'billing'))`.execute(
+      db,
+    );
+    await sql`delete from app_roles where organization_id = ${id} and key in ('owner', 'manager', 'billing')`.execute(
+      db,
+    );
+    await sql`update app_roles set name = 'Front desk' where organization_id = ${id} and key = 'staff'`.execute(
+      db,
+    );
+    await provisionOrganization(
+      id,
+      state({ version: 2, members: [{ userId: owner, role: "owner" }] }),
+    );
+    expect(await people(id)).toEqual({ owner: "active owner" });
+    const roles = await db
+      .selectFrom("app_roles")
+      .select(["key", "name"])
+      .where("organization_id", "=", id)
+      .orderBy("key")
+      .execute();
+    expect(roles).toEqual([
+      { key: "billing", name: "Billing" },
+      { key: "manager", name: "Manager" },
+      { key: "member", name: "Member" },
+      { key: "owner", name: "Owner" },
+      { key: "staff", name: "Front desk" },
+    ]);
   });
 
   it("changes nothing for a repeat or an older version that arrives late", async () => {

@@ -811,7 +811,8 @@
       },
       "duplicateConfirm": "¿Crear una copia de este rol?",
       "duplicateError": "No se pudo duplicar el rol.",
-      "deleteError": "No se pudo eliminar el rol."
+      "deleteError": "No se pudo eliminar el rol.",
+      "planRoleNote": "Este rol es un plan que tienen las organizaciones. Lo gestiona la facturación, así que aquí no se puede cambiar nada."
     },
     "permissions": {
       "title": "Permisos",
@@ -881,6 +882,16 @@
           "ops": {
             "read": "Operador, solo en la organización DevResponse: leer todas las organizaciones y los proveedores, trabajos y estado de la plataforma; actuar como una organización en solo lectura",
             "manage": "Operador, solo en la organización DevResponse: gestionar organizaciones, proveedores, simulacros y trabajos, y actuar como una organización. La facturación requiere además voice.billing.manage"
+          },
+          "plan": {
+            "texts": "Enviar y responder mensajes de texto, si el plan de la organización los incluye",
+            "email": "Enviar y responder correos, si el plan de la organización lo incluye",
+            "contacts": "Guardar contactos, si el plan de la organización los incluye",
+            "webhooks": "Configurar webhooks, si el plan de la organización los incluye",
+            "outbound": "Hacer llamadas salientes, si el plan de la organización las incluye",
+            "campaigns": "Hacer campañas de llamadas, si el plan de la organización las incluye",
+            "own_keys": "Usar las claves de proveedor propias de la organización, si su plan las incluye",
+            "one_time_codes": "Enviar códigos de un solo uso para otros sistemas, si el plan de la organización los incluye"
           }
         }
       }
@@ -1408,6 +1419,7 @@
     "permission_in_use": "Este permiso está en uso.",
     "rate_limited": "Demasiadas solicitudes. Más despacio.",
     "role_in_use": "Este rol está en uso.",
+    "plan_role_read_only": "Este rol pertenece a un plan. Lo gestiona la facturación, así que no se puede cambiar aquí.",
     "role_not_found": "Rol no encontrado.",
     "role_organization_mismatch": "Este rol pertenece a otra organización.",
     "slug_taken": "Este identificador ya está en uso.",

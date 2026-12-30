@@ -811,7 +811,8 @@
       },
       "duplicateConfirm": "Criar uma cópia desta função?",
       "duplicateError": "Não foi possível duplicar a função.",
-      "deleteError": "Não foi possível eliminar a função."
+      "deleteError": "Não foi possível eliminar a função.",
+      "planRoleNote": "Esta função é um plano que as organizações têm. É gerida pela faturação, por isso nada pode ser alterado aqui."
     },
     "permissions": {
       "title": "Permissões",
@@ -881,6 +882,16 @@
           "ops": {
             "read": "Operador, somente na organização DevResponse: ler todas as organizações e os fornecedores, tarefas e a saúde da plataforma; agir como uma organização somente leitura",
             "manage": "Operador, somente na organização DevResponse: gerenciar organizações, fornecedores, simulações e tarefas, e agir como uma organização. Mudanças de cobrança também exigem voice.billing.manage"
+          },
+          "plan": {
+            "texts": "Enviar e responder mensagens de texto, se o plano da organização as incluir",
+            "email": "Enviar e responder e-mails, se o plano da organização os incluir",
+            "contacts": "Guardar contactos, se o plano da organização os incluir",
+            "webhooks": "Configurar webhooks, se o plano da organização os incluir",
+            "outbound": "Fazer chamadas de saída, se o plano da organização as incluir",
+            "campaigns": "Fazer campanhas de chamadas, se o plano da organização as incluir",
+            "own_keys": "Usar as chaves de fornecedor próprias da organização, se o plano as incluir",
+            "one_time_codes": "Enviar códigos de utilização única para outros sistemas, se o plano da organização os incluir"
           }
         }
       }
@@ -1408,6 +1419,7 @@
     "permission_in_use": "Esta permissão está em utilização.",
     "rate_limited": "Demasiados pedidos. Abrande, por favor.",
     "role_in_use": "Esta função está em utilização.",
+    "plan_role_read_only": "Esta função pertence a um plano. É gerida pela faturação, por isso não pode ser alterada aqui.",
     "role_not_found": "Função não encontrada.",
     "role_organization_mismatch": "Esta função pertence a outra organização.",
     "slug_taken": "Este slug já está a ser utilizado.",

@@ -22,8 +22,9 @@ import { PLATFORM_VOICE_LOOKUP_SCOPE } from "@/lib/voice/platform-scope";
  *   identity and stops if they are suspended or banned;
  * - and no other active platform client (also a unique index, 0004).
  *
- * The client that provisions organizations (ADR-0005) is registered under the
- * same rules, with its own scope: one active client for each.
+ * The client that provisions organizations (ADR-0005) and the one that sets
+ * their plan (ADR-0006) are registered under the same rules, each with its own
+ * scope: one active client for each.
  */
 
 export type PlatformClientProblem =
@@ -80,6 +81,7 @@ export function isPlatformClientConflict(error: unknown): boolean {
   return (
     e.code === "23505" &&
     (e.constraint === "app_oauth_clients_one_platform_client" ||
-      e.constraint === "app_oauth_clients_one_provisioning_client")
+      e.constraint === "app_oauth_clients_one_provisioning_client" ||
+      e.constraint === "app_oauth_clients_one_plans_client")
   );
 }

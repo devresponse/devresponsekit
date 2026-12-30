@@ -1,5 +1,6 @@
 import { ADMIN_PERMISSION_CATALOG } from "@/lib/admin/permissions";
 import { VOICE_MEMBER_PERMISSION_KEYS } from "@/lib/voice/permissions";
+import { VOICE_PLAN_PERMISSION_KEYS } from "@/lib/voice/plan-permissions";
 
 /**
  * Baseline-roles step of the seed (`seed-local.ts`): the `member`, `admin`,
@@ -37,8 +38,14 @@ export const BASELINE_ROLES: ReadonlyArray<readonly [string, string, readonly st
     // from the canonical catalog so adding a new key automatically
     // grants it to platform admins on next seed run. ADR-0003: plus the
     // eight Voice member keys, and NEVER `voice.ops.read` / `voice.ops.manage`:
-    // only a super admin gives those, one person at a time.
-    ["shell.view", ...ADMIN_PERMISSION_CATALOG.map((p) => p.key), ...VOICE_MEMBER_PERMISSION_KEYS],
+    // only a super admin gives those, one person at a time. ADR-0006: and the
+    // keys that count while the organization's plan includes them.
+    [
+      "shell.view",
+      ...ADMIN_PERMISSION_CATALOG.map((p) => p.key),
+      ...VOICE_MEMBER_PERMISSION_KEYS,
+      ...VOICE_PLAN_PERMISSION_KEYS,
+    ],
   ],
   [
     "superuser",

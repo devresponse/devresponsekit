@@ -23,6 +23,7 @@ import { rolesCarryingOperatorKeys } from "@/lib/voice/operator-keys.server";
 import { isUuid } from "@/lib/admin/user-target.server";
 import { withAdminRoute } from "@/lib/http/route-handler.server";
 import { dualListPatchSchema } from "@/lib/validation/dual-list";
+import { roleHeldPermissions } from "@/lib/auth-status";
 
 export const dynamic = "force-dynamic";
 
@@ -160,7 +161,10 @@ export const POST = withAdminRoute(async function POST(request: NextRequest, ctx
   // audited (F-58).
   if (!(isSuperadmin(guard.access) && guard.grantedScopes === null)) {
     const conferred = await permissionKeysForRoles(roleIds);
-    const conferrable = conferrablePermissions(guard.access.permissions, guard.grantedScopes);
+    const conferrable = conferrablePermissions(
+      roleHeldPermissions(guard.access),
+      guard.grantedScopes,
+    );
     const unheld = unheldPermissionKeys(conferrable, conferred);
     if (unheld.length > 0) {
       const requested = boundedRequestList(roleIds);
@@ -279,7 +283,10 @@ export const DELETE = withAdminRoute(async function DELETE(
   // audited (F-58).
   if (!(isSuperadmin(guard.access) && guard.grantedScopes === null)) {
     const conferred = await permissionKeysForRoles(parsed.data.roleIds);
-    const conferrable = conferrablePermissions(guard.access.permissions, guard.grantedScopes);
+    const conferrable = conferrablePermissions(
+      roleHeldPermissions(guard.access),
+      guard.grantedScopes,
+    );
     const unheld = unheldPermissionKeys(conferrable, conferred);
     if (unheld.length > 0) {
       const requested = boundedRequestList(parsed.data.roleIds);
@@ -388,7 +395,10 @@ export const PATCH = withAdminRoute(async function PATCH(request: NextRequest, c
   // AUTHZ-3 (add) and REVOKE-1 (remove), each measured against the roles the
   // body names, exactly as POST and DELETE measure them.
   if (!(isSuperadmin(guard.access) && guard.grantedScopes === null)) {
-    const conferrable = conferrablePermissions(guard.access.permissions, guard.grantedScopes);
+    const conferrable = conferrablePermissions(
+      roleHeldPermissions(guard.access),
+      guard.grantedScopes,
+    );
     const sides = [
       ["group_roles_add", add],
       ["group_roles_remove", remove],

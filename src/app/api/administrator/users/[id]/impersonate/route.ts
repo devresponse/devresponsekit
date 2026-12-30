@@ -21,7 +21,7 @@ import {
 import { checkTrustedOrigin } from "@/lib/http/origin-guard.server";
 import { getOrCreateRequestId } from "@/lib/http/request-id.server";
 import { getCurrentSession, getImpersonatorId } from "@/lib/auth-guard";
-import { decideSecureAccess } from "@/lib/auth-status";
+import { decideSecureAccess, roleHeldPermissions } from "@/lib/auth-status";
 import { getImpersonatedAccessContext } from "@/lib/session-access.server";
 import { DEFAULT_ADMIN_MUTATION_LIMIT, enforceRateLimit } from "@/lib/http/rate-limit.server";
 import { logPreAuthRefusal } from "@/lib/observability/pre-auth-refusal.server";
@@ -212,7 +212,7 @@ export const POST = withAdminRoute(async function POST(request: NextRequest, ctx
   // (and so re-introducing a bound caller here cannot silently skip the check).
   if (!hasCrossOrgReach(guard.access)) {
     const targetPermissions = await permissionKeysHeldInAnyOrg(target.appUserId);
-    const actorPermissions = new Set(guard.access.permissions);
+    const actorPermissions = new Set(roleHeldPermissions(guard.access));
     const escalates = targetPermissions.some((perm) => !actorPermissions.has(perm));
     if (escalates) {
       await auditUserAction("admin.user.impersonation_failed", "denied", {

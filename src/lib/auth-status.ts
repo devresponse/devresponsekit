@@ -4,6 +4,7 @@ import { db } from "@/db/database";
 import { readActiveOrgId } from "@/lib/active-org.server";
 import { userIsGlobalSuperuser } from "@/lib/admin/access-scope.server";
 import { listImpersonationReachableOrgIds } from "@/lib/impersonation-reach.server";
+import { withheldByPlan } from "@/lib/plans/organization-plan.server";
 import {
   SHELL_BASELINE_PERMISSION,
   SUPERADMIN_PERMISSION,
@@ -27,6 +28,13 @@ export interface UserAccessContext {
   preferredLocale: string;
   permissions: string[];
   /**
+   * The keys that the person's roles in this organization hold and its plan
+   * holds back (ADR-0006). They open nothing. Only a test of what somebody may
+   * GIVE others counts them ({@link roleHeldPermissions}), so an owner on the
+   * free plan can still hand out the owner role.
+   */
+  withheldByPlan?: string[];
+  /**
    * True when this context was resolved against a BEARER CREDENTIAL'S BOUND
    * ORG (MACHINE-2) rather than the browser's `active_org` cookie — i.e. the
    * caller is a machine credential pinned to one tenant.
@@ -44,6 +52,15 @@ export interface UserAccessContext {
    * so the rule has exactly one home.
    */
   orgBound?: boolean;
+}
+
+/** What the person's roles hold, also where the organization's plan holds it back (ADR-0006). */
+export function roleHeldPermissions(
+  access: Pick<UserAccessContext, "permissions" | "withheldByPlan">,
+): string[] {
+  return access.withheldByPlan
+    ? [...access.permissions, ...access.withheldByPlan]
+    : access.permissions;
 }
 
 /** Status values that block access to all secure routes. */
@@ -350,6 +367,7 @@ export const getUserAccessContext = cache(async function getUserAccessContext(
   const memberStatus = membership ? toMembershipStatus(membership.status) : null;
 
   let permissions: string[] = [];
+  let withheld: string[] = [];
   if (membership) {
     const orgId = membership.organization_id;
     // Effective roles within the active org = roles assigned DIRECTLY
@@ -375,7 +393,11 @@ export const getUserAccessContext = cache(async function getUserAccessContext(
       .where("gm.app_user_id", "=", user.id)
       .where("g.organization_id", "=", orgId);
     const rows = await directPerms.union(groupPerms).execute();
-    permissions = [...new Set(rows.map((r) => r.key))];
+    const held = [...new Set(rows.map((r) => r.key))];
+    // ADR-0006: a key that depends on a plan needs the organization's plan role
+    // to hold it too. Super admins get every key below, whatever the plan.
+    withheld = await withheldByPlan(orgId, held);
+    permissions = held.filter((key) => !withheld.includes(key));
   }
 
   // Baseline: `shell.view` is IMPLIED by an active membership, not conferred by
@@ -423,6 +445,7 @@ export const getUserAccessContext = cache(async function getUserAccessContext(
   const holdsSuperuserMarker = permissions.includes(SUPERADMIN_PERMISSION);
   if (membership && (holdsSuperuserMarker || (await userIsGlobalSuperuser(user.id)))) {
     permissions = [...new Set([...permissions, ...SUPERUSER_PERMISSIONS])];
+    withheld = [];
   }
 
   return {
@@ -433,6 +456,7 @@ export const getUserAccessContext = cache(async function getUserAccessContext(
     membershipStatus: memberStatus,
     preferredLocale: user.preferred_locale,
     permissions,
+    ...(withheld.length > 0 ? { withheldByPlan: withheld } : {}),
     // MACHINE-2 — always explicit: a `boundOrg` argument means this context
     // belongs to a bearer credential pinned to one tenant, and the scope
     // helpers cap it there even for a global superuser principal.

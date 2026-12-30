@@ -2,7 +2,12 @@ import "server-only";
 import { sql, type Transaction } from "kysely";
 import { db } from "@/db/database";
 import type { AppDatabase } from "@/db/schema/app-schema";
-import { SHELL_BASELINE_PERMISSION } from "@/lib/admin/permissions";
+import {
+  PROVISIONED_ROLES,
+  PROVISIONED_ROLE_KEYS,
+  STARTING_ROLES,
+  type ProvisionedRole,
+} from "@/lib/provisioning/roles";
 
 /**
  * Keeps an organization exactly as the application that made it says
@@ -14,24 +19,8 @@ import { SHELL_BASELINE_PERMISSION } from "@/lib/admin/permissions";
  * - touch an organization that was not made here (`app_provisioned_organizations`);
  * - change an account: `app_users.status` and the ban are not written, so a
  *   blocked person stays blocked in every organization;
- * - give more than the two roles below, or touch a role that an operator gave.
+ * - give more than the roles of `roles.ts`, or touch a role that an operator gave.
  */
-
-/** The roles of a provisioned organization, as the seed's baseline defines them. */
-export const PROVISIONED_ROLES = {
-  admin: {
-    name: "Administrator",
-    permissions: [
-      SHELL_BASELINE_PERMISSION,
-      "admin.users.read",
-      "admin.users.manage",
-      "admin.audit.read",
-    ],
-  },
-  member: { name: "Member", permissions: [SHELL_BASELINE_PERMISSION] },
-} as const;
-export type ProvisionedRole = keyof typeof PROVISIONED_ROLES;
-const ROLE_KEYS = Object.keys(PROVISIONED_ROLES) as ProvisionedRole[];
 
 export interface OrganizationState {
   version: number;
@@ -86,8 +75,8 @@ export async function provisionOrganization(
         .insertInto("app_provisioned_organizations")
         .values({ organization_id: id, version: state.version })
         .execute();
-      await createRoles(trx, id);
     }
+    await ensureRoles(trx, id, [...STARTING_ROLES, ...state.members.map((m) => m.role)]);
     const unknownMembers = await setMembers(trx, id, state.members);
     return { outcome: known ? "updated" : "created", unknownMembers };
   });
@@ -107,14 +96,21 @@ async function idIsTaken(trx: Trx, id: string): Promise<boolean> {
   return live !== undefined || deleted !== undefined;
 }
 
-async function createRoles(trx: Trx, organizationId: string): Promise<void> {
-  for (const key of ROLE_KEYS) {
+/** Makes the roles that are missing. One that is there keeps what somebody made of it. */
+async function ensureRoles(
+  trx: Trx,
+  organizationId: string,
+  keys: ReadonlyArray<ProvisionedRole>,
+): Promise<void> {
+  for (const key of new Set(keys)) {
     const { name, permissions } = PROVISIONED_ROLES[key];
     const role = await trx
       .insertInto("app_roles")
       .values({ organization_id: organizationId, key, name })
+      .onConflict((oc) => oc.columns(["organization_id", "key"]).doNothing())
       .returning("id")
-      .executeTakeFirstOrThrow();
+      .executeTakeFirst();
+    if (!role) continue;
     await trx
       .insertInto("app_role_permissions")
       .columns(["role_id", "permission_id"])
@@ -181,7 +177,7 @@ async function setMembers(
       .selectFrom("app_roles")
       .select(["id", "key"])
       .where("organization_id", "=", organizationId)
-      .where("key", "in", ROLE_KEYS)
+      .where("key", "in", PROVISIONED_ROLE_KEYS)
       .execute();
     for (const role of roles) {
       const holders = people

@@ -248,8 +248,27 @@ describe("registering the client that provisions organizations (ADR-0005)", () =
   });
 });
 
+describe("registering the client that sets plans (ADR-0006)", () => {
+  const PLANS = "platform.plans.write";
+
+  it("follows the same rules, with its own scope", async () => {
+    expect((await post(body({ name: "Voice billing", scopes: [PLANS] }))).status).toBe(201);
+    expect((await post(body({ scopes: [PLATFORM, PLANS] }))).status).toBe(403);
+  });
+
+  it("answers 409 when a concurrent registration wins the unique index", async () => {
+    createOauthClient.mockRejectedValue(
+      Object.assign(new Error("duplicate"), {
+        code: "23505",
+        constraint: "app_oauth_clients_one_plans_client",
+      }),
+    );
+    expect((await post(body({ scopes: [PLANS] }))).status).toBe(409);
+  });
+});
+
 describe("PATCH on the platform client", () => {
-  it.each([PLATFORM, "platform.organizations.provision"])(
+  it.each([PLATFORM, "platform.organizations.provision", "platform.plans.write"])(
     "refuses any change of %s",
     async (scope) => {
       getOauthClientById.mockResolvedValue({

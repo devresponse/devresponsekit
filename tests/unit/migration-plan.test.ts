@@ -118,8 +118,10 @@ const VOICE = "0003-voice-permissions.sql";
 const DELETED_ORGS = "0004-voice-deleted-organizations.sql";
 /** ADR-0005: the organizations an application makes, and its one client. */
 const PROVISIONED_ORGS = "0005-provisioned-organizations.sql";
+/** ADR-0006: the plan an organization is on. */
+const PLANS = "0006-organization-plans.sql";
 /** The core files after the consolidation, in apply order. */
-const LATER = [VOICE, DELETED_ORGS, PROVISIONED_ORGS];
+const LATER = [VOICE, DELETED_ORGS, PROVISIONED_ORGS, PLANS];
 const FOLDS = CONSOLIDATED_CORE_MIGRATIONS[RELEASE]!.folds;
 const LEGACY_IDS = FOLDS.map((fold) => fold.id);
 const EN_BASE = "locales/0000-email-templates-en.sql";
@@ -316,6 +318,7 @@ describe("missingCoreMigrations", () => {
     expect(missingCoreMigrations([BASELINE, RELEASE, VOICE])).toEqual([
       DELETED_ORGS,
       PROVISIONED_ORGS,
+      PLANS,
     ]);
   });
 

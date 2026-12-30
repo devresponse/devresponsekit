@@ -50,6 +50,10 @@ const FROZEN: ReadonlyArray<[id: string, sha256: string]> = [
     "0005-provisioned-organizations.sql",
     "6c58b594242a07a1e8273e219ced486fa5fd65ce6b791ee8c06b4009c2daaeb3",
   ],
+  [
+    "0006-organization-plans.sql",
+    "29710a73b8f286a96e436ac8fada0ca44bb423c5860a40f56bdec01da776d4d3",
+  ],
 ];
 
 describe("normalizeMigrationSql", () => {

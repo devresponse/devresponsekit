@@ -20,6 +20,8 @@ import {
  *                              promoted ahead of its migration) or a Better
  *                              Auth table/column is (F-26), 503
  *                              `database_unreachable` when a query throws.
+ *   - GET /api/health/started → startup: readiness until it passes once in
+ *                              this process, then 200 without the DB.
  *
  * The env module is the REAL one, driven through `process.env`; the pool and
  * Better Auth's context are mocked. The DB-backed half, against real tables in
@@ -293,5 +295,29 @@ describe("GET /api/health/ready (readiness)", () => {
       expect(JSON.stringify(body)).not.toContain("Connection terminated");
       expect(loggedKinds()).toEqual(["auth-schema-check-failed"]);
     });
+  });
+});
+
+describe("GET /api/health/started (startup)", () => {
+  it("answers as readiness until that passes once, then never asks the database again", async () => {
+    const { GET } = await import("@/app/api/health/started/route");
+    query.mockRejectedValue(new Error("connect ECONNREFUSED"));
+    const early = await GET();
+    expect(early.status).toBe(503);
+    await expect(early.json()).resolves.toEqual({
+      status: "unavailable",
+      reason: "database_unreachable",
+    });
+
+    query.mockResolvedValue(ledgerRows(REQUIRED_CORE_MIGRATIONS));
+    expect((await GET()).status).toBe(200);
+
+    query.mockReset();
+    query.mockRejectedValue(new Error("terminating connection"));
+    const later = await GET();
+    expect(later.status).toBe(200);
+    await expect(later.json()).resolves.toEqual({ status: "started" });
+    expect(later.headers.get("cache-control")).toBe("no-store");
+    expect(query).not.toHaveBeenCalled();
   });
 });

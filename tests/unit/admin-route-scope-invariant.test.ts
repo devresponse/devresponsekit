@@ -153,6 +153,8 @@ const OTHER_EXEMPT: Record<string, string> = {
     "Better Auth catch-all; the plugin owns identity, no app tenant read",
   "api/health/route.ts#GET": "public liveness probe; touches nothing",
   "api/health/ready/route.ts#GET": "public readiness probe; a dependency ping, no tenant data",
+  "api/health/started/route.ts#GET":
+    "public startup probe; the readiness probe until it passes once",
   "api/metrics/route.ts#GET":
     "Prometheus scrape gated by METRICS_TOKEN; platform-wide counters, no tenant rows",
   // No tenant data, but not unauthenticated: both delegate to serveSpaceAsset,

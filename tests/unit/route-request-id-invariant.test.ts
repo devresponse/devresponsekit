@@ -77,6 +77,8 @@ const EXEMPT: Record<string, string> = {
     "liveness probe: no caller identity and no audit row; the orchestrator reads the status only",
   "api/health/ready/route.ts":
     "readiness probe: no caller identity and no audit row; probes parse `{ status, reason }` only",
+  "api/health/started/route.ts":
+    "startup probe: no caller identity and no audit row; probes read the status only",
   "api/metrics/route.ts":
     "Prometheus scrape (token-guarded text exposition): no audit row; the scraper reads the body only",
   "api/internal/outbox-drain/route.ts":

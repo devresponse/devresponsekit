@@ -152,6 +152,10 @@ of 2.0.0's list below. Each entry names what to carry over.
 
 ### Added
 
+- **A startup check, `GET /api/health/started`.** It answers as `/api/health/ready`
+  until that passes once in the process, then `200` without asking the database. For a
+  host whose one health check goes on after the deploy (Railway): there `/ready` would
+  take every copy out of service over one moment without the database.
 - **A permission for another product's server.** `voice.enrolments.manage` lets a
   DevResponse product's own server, such as AlloPages', open a business's account in
   Voice (the token contract, version 5). No role receives it: give it to the product's

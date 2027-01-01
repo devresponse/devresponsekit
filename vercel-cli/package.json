@@ -20,9 +20,9 @@
     "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\" README.md package.json"
   },
   "dependencies": {
-    "@vercel/sdk": "1.28.81",
+    "@vercel/sdk": "1.28.82",
     "commander": "15.1.0",
-    "vercel": "69.10.0"
+    "vercel": "69.12.0"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
